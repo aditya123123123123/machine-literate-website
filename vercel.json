@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": "node deploy/production-guard.mjs",
+  "buildCommand": "node deploy/production-guard.mjs && node scripts/build-catalog.mjs",
   "outputDirectory": "public",
   "cleanUrls": true,
   "trailingSlash": false,
@@ -46,6 +46,11 @@
       "source": "/joined",
       "destination": "/",
       "permanent": true
+    },
+    {
+      "source": "/lessons/1",
+      "destination": "/lesson/",
+      "permanent": false
     }
   ],
   "rewrites": [

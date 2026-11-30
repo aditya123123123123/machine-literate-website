@@ -9,6 +9,8 @@ import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { buildCatalog } from './build-catalog.mjs';
+buildCatalog();
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const pub = join(root, 'public');
 const port = Number(process.env.PORT || 3000);
@@ -28,6 +30,8 @@ createServer(async (req, res) => {
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   const url = new URL(req.url, 'http://localhost');
   if (['/joined', '/joined/', '/joined.html'].includes(url.pathname)) { res.writeHead(308, { Location: '/' }); return res.end(); }
+  if (['/lessons/1', '/lessons/1/'].includes(url.pathname)) { res.writeHead(307, { Location: '/lesson/' }); return res.end(); }
+  if (['/', '/lessons', '/lessons/'].includes(url.pathname)) buildCatalog();
   // Vercel serves the real tracker; local previews must not collect analytics.
   if (url.pathname === '/_vercel/insights/script.js') {
     res.setHeader('Content-Type', 'text/javascript; charset=utf-8');

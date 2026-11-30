@@ -1,0 +1,41 @@
+[
+  {
+    "id": "how-ai-learns",
+    "number": 1,
+    "title": "Teach the Sorter",
+    "takeaway": "See how the examples you choose change what an AI learns.",
+    "minutes": 15,
+    "steps": 12,
+    "grades": "5–12",
+    "track": "Foundations",
+    "status": "live",
+    "href": "/lesson/",
+    "thumbnail": null
+  },
+  {
+    "id": "check-the-source",
+    "number": 2,
+    "title": "Where did that answer come from?",
+    "takeaway": "Check the source behind an AI answer before you trust it.",
+    "minutes": null,
+    "steps": null,
+    "grades": "5–12",
+    "track": "Foundations",
+    "status": "soon",
+    "href": null,
+    "thumbnail": null
+  },
+  {
+    "id": "human-judgment",
+    "number": 3,
+    "title": "When should a person decide?",
+    "takeaway": "Work out when a decision needs human judgment.",
+    "minutes": null,
+    "steps": null,
+    "grades": "5–12",
+    "track": "Foundations",
+    "status": "soon",
+    "href": null,
+    "thumbnail": null
+  }
+]
