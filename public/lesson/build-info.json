@@ -1,0 +1,11 @@
+{
+  "sourceCommit": "aff5881a00882ceb126f894ab04b0cc9ff4e697e",
+  "base": "/lesson/",
+  "localTelemetry": false,
+  "rootAssetCopies": [
+    "art",
+    "creatures",
+    "fonts",
+    "models"
+  ]
+}

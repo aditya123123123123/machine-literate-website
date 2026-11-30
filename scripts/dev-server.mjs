@@ -27,6 +27,7 @@ async function file(path) {
 createServer(async (req, res) => {
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   const url = new URL(req.url, 'http://localhost');
+  if (['/joined', '/joined/', '/joined.html'].includes(url.pathname)) { res.writeHead(308, { Location: '/' }); return res.end(); }
   // Vercel serves the real tracker; local previews must not collect analytics.
   if (url.pathname === '/_vercel/insights/script.js') {
     res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
