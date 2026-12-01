@@ -9,7 +9,7 @@ for(const route of ['/','/lessons'])test(`catalog matches single data source ${r
   const card=page.locator(`[data-lesson-id="${lesson.id}"]`);
   await expect(card.getByRole('heading',{name:lesson.title,exact:true})).toBeVisible();
   await expect(card).toContainText(lesson.takeaway);
-  if(lesson.status==='live')await expect(card.getByRole('link',{name:`Start Lesson ${lesson.number}`})).toHaveAttribute('href',lesson.href);
+  if(lesson.status==='live')await expect(card).toHaveAttribute('href',lesson.href);
   else {await expect(card).toContainText('Soon');await expect(card.locator('a,button')).toHaveCount(0);}
  }
 });

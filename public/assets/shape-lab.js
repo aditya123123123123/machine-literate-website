@@ -8,8 +8,8 @@ for (const lab of document.querySelectorAll('[data-shape-lab]')) {
     const mixed = lab.querySelector('input:checked').value === 'mixed';
     lab.dataset.result = mixed ? 'shape' : 'color';
     feedback.innerHTML = mixed
-      ? '<strong>Triangle. Right this time.</strong> Color varied in your examples, so this model used shape.'
-      : '<strong>Circle? That’s a mistake.</strong> Color matched shape in your examples, so this model took a color shortcut.';
+      ? '<strong>Triangle (learned the shape)</strong> Mixed colors made shape the useful clue.'
+      : '<strong>Circle (color shortcut)</strong> Every purple example was a circle, so it followed color.';
   };
   controls.addEventListener('change', () => {
     delete lab.dataset.result;
