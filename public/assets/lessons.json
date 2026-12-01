@@ -10,9 +10,10 @@
     "track": "Foundations",
     "status": "live",
     "href": "/lesson/",
-    "thumbnail": null,
+    "thumbnail": "/art/tiles/teach-the-sorter.webp",
     "color": "#f3cf57",
-    "motif": "sort"
+    "motif": "sort",
+    "thumbnailPosition": "50% 50%"
   },
   {
     "id": "check-the-source",
@@ -25,9 +26,10 @@
     "track": "Foundations",
     "status": "soon",
     "href": null,
-    "thumbnail": null,
+    "thumbnail": "/art/tiles/check-the-source.webp",
     "color": "#b8caec",
-    "motif": "source"
+    "motif": "source",
+    "thumbnailPosition": "40% 60%"
   },
   {
     "id": "human-judgment",
@@ -40,8 +42,9 @@
     "track": "Foundations",
     "status": "soon",
     "href": null,
-    "thumbnail": null,
+    "thumbnail": "/art/tiles/human-judgment.webp",
     "color": "#eab99e",
-    "motif": "judgment"
+    "motif": "judgment",
+    "thumbnailPosition": "40% 45%"
   }
 ]

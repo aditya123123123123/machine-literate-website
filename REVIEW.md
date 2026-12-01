@@ -221,3 +221,12 @@ This section supersedes the earlier homepage description. Reference lock: Duolin
 - Removed: beige background blob, Soon-tile tilt, Soon-tile hard shadows (Soon tiles now flat, faded art and grey titles). Only live actions (hero button, Lesson 1 tile) keep the tactile border+shadow.
 - Hero button is now brand yellow with dark border/shadow (dark-on-dark shadow read as a smudge). Header button matches charcoal. Highlighter uses Lesson 1 yellow exactly. "All lessons" underline is one unit.
 - Known open nit: Lesson 1 tile art (dashed circle touches solid circle); footer address/"Official websites" line unchanged pending Aditya.
+
+## Pass 5: real painted lesson art (pending Katie/Aditya approval)
+- Replaced the geometric placeholder motifs (black squares/circles) on home + /lessons tiles with three gouache paintings in the frozen Lesson 1 style, generated with the lesson's own art as style/character references (`scripts/tile-art-generation.py`, 9Router image endpoint; raw PNGs kept in scratch, not committed).
+  - Lesson 1 `public/art/tiles/teach-the-sorter.webp`: the sorter machine with one pointy-eared and one round-eared creature at its chutes.
+  - Lesson 2 `check-the-source.webp`: round-eared creature with a magnifier tracing blank cards back to a bookshelf.
+  - Lesson 3 `human-judgment.webp`: the keeper holding a creature and deciding on a card the sorter offers.
+- Each 1200×800 + 600w WebP (29–98 KB), local only, `alt=""` (decorative; titles carry meaning), lazy-loaded, explicit width/height. Soon art is greyscaled 55% so Lesson 1 stays primary.
+- Checked for text artifacts, hands, extra limbs: judgment variant A rejected (ambiguous hands), B shipped. No wording changes.
+- Spec change: the previous "home shows no characters" test now allows only these three local tile paintings plus the logo.

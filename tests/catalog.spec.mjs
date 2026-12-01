@@ -28,8 +28,9 @@ test('numbered lesson alias redirects to hosted lesson',async({request,page})=>{
  const r=await request.get('/lessons/1',{maxRedirects:0});expect(r.status()).toBe(307);expect(r.headers().location).toBe('/lesson/');
  await page.goto('/lessons/1');await expect(page).toHaveURL(/\/lesson\/$/);await expect(page.getByRole('button',{name:'Next',exact:true})).toBeVisible();
 });
-test('home contains no characters or mascot images',async({page})=>{
- await page.goto('/');const images=await page.locator('img').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('src')));
- expect(images.every(src=>src.endsWith('/mark.svg'))).toBe(true);
+test('home images are only the logo and local painted lesson art',async({page})=>{
+ await page.goto('/');const images=await page.locator('img').evaluateAll(nodes=>nodes.map(n=>({src:n.getAttribute('src'),alt:n.getAttribute('alt'),tile:!!n.closest('.tile-art')})));
+ expect(images.every(i=>i.src.endsWith('/mark.svg')||(i.tile&&/^\/art\/tiles\/[a-z-]+\.webp$/.test(i.src)&&i.alt===''))).toBe(true);expect(images.filter(i=>i.tile)).toHaveLength(3);
+ for(const img of await page.locator('.tile-art img').all()){await img.scrollIntoViewIfNeeded();await expect.poll(()=>img.evaluate(n=>n.complete&&n.naturalWidth>0&&/\/art\/tiles\/[a-z-]+(-600)?\.webp$/.test(n.currentSrc))).toBe(true)}
  expect(await page.locator('main').innerText()).not.toMatch(/Sparkit|Mallow|Grandma|unlock the power/i);
 });
