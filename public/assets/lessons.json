@@ -1,0 +1,50 @@
+[
+  {
+    "id": "how-ai-learns",
+    "number": 1,
+    "title": "Teach the Sorter",
+    "takeaway": "See how the examples you choose change what an AI learns.",
+    "minutes": 15,
+    "steps": 12,
+    "grades": "5–12",
+    "track": "Foundations",
+    "status": "live",
+    "href": "/lesson/",
+    "thumbnail": "/art/tiles/teach-the-sorter.webp",
+    "color": "#f3cf57",
+    "motif": "sort",
+    "thumbnailPosition": "50% 50%"
+  },
+  {
+    "id": "check-the-source",
+    "number": 2,
+    "title": "Where did that answer come from?",
+    "takeaway": "Check the source behind an AI answer before you trust it.",
+    "minutes": null,
+    "steps": null,
+    "grades": "5–12",
+    "track": "Foundations",
+    "status": "soon",
+    "href": null,
+    "thumbnail": "/art/tiles/check-the-source.webp",
+    "color": "#b8caec",
+    "motif": "source",
+    "thumbnailPosition": "40% 60%"
+  },
+  {
+    "id": "human-judgment",
+    "number": 3,
+    "title": "When should a person decide?",
+    "takeaway": "Work out when a decision needs human judgment.",
+    "minutes": null,
+    "steps": null,
+    "grades": "5–12",
+    "track": "Foundations",
+    "status": "soon",
+    "href": null,
+    "thumbnail": "/art/tiles/human-judgment.webp",
+    "color": "#eab99e",
+    "motif": "judgment",
+    "thumbnailPosition": "40% 45%"
+  }
+]

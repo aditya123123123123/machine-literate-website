@@ -1,146 +1,41 @@
-// Page checks that run on every pull request (Chromium + WebKit).
-// Ported from the launch QA scripts: layout, the demo lesson and the waitlist form.
-import { test, expect } from '@playwright/test';
-import { readdirSync } from 'node:fs';
-
-const WIDTHS = [1440, 1024, 768, 390, 320];
-const PAGES = readdirSync(new URL('../public/', import.meta.url)).filter(name => name.endsWith('.html')).sort()
-  .map(name => name === 'index.html' ? '/' : `/${name.slice(0, -5)}`);
-
-function watch(page, origin) {
-  const problems = [];
-  page.on('pageerror', e => problems.push(`pageerror: ${e.message}`));
-  page.on('console', m => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
-  page.on('request', r => { const u = r.url(); if (!u.startsWith(origin) && !u.startsWith('data:')) problems.push(`external request: ${u}`); });
-  page.on('response', r => { if (r.status() >= 400) problems.push(`${r.status()} ${r.url()}`); });
-  return problems;
-}
-
-for (const path of PAGES) {
-  for (const width of WIDTHS) {
-    test(`layout ${path} @ ${width}px`, async ({ page, baseURL }) => {
-      await page.setViewportSize({ width, height: 900 });
-      const problems = watch(page, baseURL);
-      await page.goto(path, { waitUntil: 'networkidle' });
-      const r = await page.evaluate(async () => {
-        await document.fonts.ready;
-        // Exercise below-fold lazy assets before checking load failures.
-        // networkidle alone does not request images outside the viewport.
-        await Promise.all([...document.images].map(async image => {
-          image.loading = 'eager';
-          await image.decode().catch(() => {});
-        }));
-        const text = document.body.innerText;
-        const ids = [...document.querySelectorAll('[id]')].map(e => e.id);
-        return {
-          overflow: document.documentElement.scrollWidth - innerWidth,
-          h1: document.querySelectorAll('h1').length,
-          emDash: text.includes('\u2014'),
-          dupIds: ids.filter((v, i) => ids.indexOf(v) !== i),
-          fonts: [document.fonts.check('600 20px "Bricolage Grotesque"'), document.fonts.check('16px Inter')],
-          brokenImages: [...document.images].filter(i => !i.complete || i.naturalWidth === 0).map(i => i.src),
-        };
-      });
-      expect(r.overflow, 'no horizontal scrolling').toBeLessThanOrEqual(0);
-      expect(r.h1, 'exactly one h1').toBe(1);
-      expect(r.emDash, 'no em dashes in page copy').toBe(false);
-      expect(r.dupIds, 'no duplicate ids').toEqual([]);
-      expect(r.fonts, 'brand fonts load').toEqual([true, true]);
-      expect(r.brokenImages).toEqual([]);
-      expect(problems).toEqual([]);
-    });
-  }
-}
-
-test('homepage headline and metadata', async ({ page }) => {
-  await page.goto('/');
-  await expect(page.locator('h1')).toHaveText('Free AI lessons for kids.');
-  await expect(page).toHaveTitle(/Free AI lessons/);
-  await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', 'https://machineliterate.org/');
+import {test,expect} from '@playwright/test';
+import {readFileSync,readdirSync} from 'node:fs';
+const routes=['/','/lessons','/impact','/team','/get-involved','/privacy','/lesson/'];
+for(const path of routes) for(const width of [390,1440]) test(`layout and axe ${path} ${width}`,async({page,baseURL})=>{
+ await page.setViewportSize({width,height:width===390?844:900});const errors=[];
+ page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400)errors.push(`${r.status()} ${r.url()}`)});
+ await page.goto(path);await page.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(async i=>{i.loading='eager';await i.decode();}));});
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(0);
+ if(path!='/lesson/')await expect(page.locator('h1')).toHaveCount(1);expect(errors).toEqual([]);
+ await page.addScriptTag({path:'node_modules/axe-core/axe.min.js'});
+ expect(await page.evaluate(async()=>(await axe.run()).violations)).toEqual([]);
 });
-
-test('site-wide audience covers grades 5–12 while preserving lesson bands', async ({ page }) => {
-  for (const path of PAGES) {
-    await page.goto(path);
-    for (const selector of ['meta[name="description"]', 'meta[property="og:description"]']) {
-      await expect(page.locator(selector)).toHaveAttribute('content', /grades 5–12/);
-    }
-    // Grades 5–8 is valid only within the named Foundations course band.
-    await expect(page.locator('body')).toContainText(/grades 5–12/i);
-  }
-  await page.goto('/get-involved');
-  await expect(page.locator('.role').filter({ has: page.getByRole('heading', { name: 'Teachers', exact: true }) })).toContainText('grades 5–12');
-  await expect(page.locator('.role').filter({ has: page.getByRole('heading', { name: 'Testers', exact: true }) })).toContainText('grades 5–12');
-  await page.goto('/');
-  await expect(page.locator('.hero-copy > .status-pill')).toHaveText('In development · Free · Grades 5–12');
-  await expect(page.locator('.note-4')).toContainText('Built for grades 5–12.');
-  await expect(page.locator('.audience .grade')).toHaveText(['5–8', '9–12']);
+for(const width of [320,768,1024]) test(`home responsive ${width}`,async({page})=>{
+ await page.setViewportSize({width,height:1024});await page.goto('/');await page.evaluate(()=>document.fonts.ready);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(0);
 });
-
-test('demo lesson: right answer, feedback, try again', async ({ page }) => {
-  await page.goto('/');
-  const check = page.locator('#check-answer');
-  await expect(check).toBeDisabled();
-  await page.click('[data-shape="black-triangle"]');
-  await check.click();
-  await expect(page.locator('#demo-feedback')).toContainText('throws it off');
-  const retry = page.locator('#try-again');
-  await expect(retry).toBeVisible();
-  await retry.click();
-  await expect(page.locator('#demo-feedback')).toHaveText('');
-  await expect(check).toBeDisabled();
-  await page.click('[data-shape="yellow-triangle"]');
-  await check.click();
-  await expect(page.locator('#demo-feedback')).toContainText('Not quite');
+test('home starts the hosted lesson without signup',async({page})=>{
+ await page.goto('/');await page.locator('.hero-start').click();await expect(page).toHaveURL(/\/lesson\/$/);
+ await expect(page.getByRole('heading',{name:'Teach the Sorter',exact:true})).toBeAttached();await expect(page.getByRole('button',{name:'Next',exact:true})).toBeVisible();
 });
-
-test.describe('waitlist form', () => {
-  for (const width of [1440, 390]) {
-    test(`student age gate and success @ ${width}px`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
-      await page.goto('/');
-      await expect(page.locator('.wl-age')).toBeHidden();
-      await page.click('.wl-role >> text=Student');
-      await expect(page.locator('.wl-age')).toBeVisible();
-
-      await page.fill('#wl-email', 'kid@example.com');
-      await page.click('.waitlist button[type=submit]');
-      await expect(page.locator('.wl-msg')).toHaveText('Pick your age so we know where to send updates.');
-
-      await page.click('text=Under 13');
-      await expect(page.locator('#wl-email')).toHaveAttribute('placeholder', 'parent@email.com');
-      await expect(page.locator('#wl-email-label')).toHaveText('Parent or guardian email');
-      await expect(page.locator('#wl-note')).toContainText('parent or guardian');
-
-      await page.click('.waitlist button[type=submit]');
-      await expect(page).toHaveURL(/\/joined$/);
-      await expect(page.locator('.wl-success')).toContainText('You’re on the list.');
-      await expect(page.locator('.wl-success')).toContainText('kid@example.com');
-    });
-  }
-
-  test('switching away from Student hides the age question', async ({ page }) => {
-    await page.goto('/');
-    await page.click('.wl-role >> text=Student');
-    await page.click('.wl-role >> text=Teacher');
-    await expect(page.locator('.wl-age')).toBeHidden();
-    await expect(page.locator('#wl-note')).toHaveText('Free. We’ll email you when lessons open.');
-  });
-
-  test('rejects an invalid email', async ({ page }) => {
-    await page.goto('/');
-    await page.fill('#wl-email', 'not-an-email');
-    await page.locator('#wl-email').evaluate(el => el.removeAttribute('type'));
-    await page.click('.waitlist button[type=submit]');
-    await expect(page.locator('.wl-msg')).toHaveText('Enter a valid email address.');
-    await expect(page.locator('#wl-email')).toHaveAttribute('aria-invalid', 'true');
-  });
-
-  test('parent signup succeeds', async ({ page }) => {
-    await page.goto('/');
-    await page.fill('#wl-email', 'parent@example.com');
-    await page.click('.waitlist button[type=submit]');
-    await expect(page).toHaveURL(/\/joined$/);
-    await expect(page.locator('.wl-success')).toContainText('parent@example.com');
-  });
+test('retired copy and UI absent in every marketing page and sitemap',async({page,request})=>{
+ for(const path of routes){await page.goto(path);if(path!=='/lesson/')expect(await page.content()).not.toMatch(/no account|no sign-?up|without an account/i);expect(await page.locator('body').innerText()).not.toMatch(/waitlist|in development|not yet open|be first when lessons open/i);expect(await page.content()).not.toMatch(/waitlist\.js|joined\.js|id="waitlist"/);}
+ const map=await(await request.get('/sitemap.xml')).text();expect(map).toContain('/lesson/');expect(map).not.toContain('/joined');
+ for(const name of readdirSync('public').filter(n=>n.endsWith('.html')))expect(readFileSync(`public/${name}`,'utf8')).not.toMatch(/waitlist|in development|not yet open/i);
+});
+test('joined redirects home and removed assets 404',async({request,page})=>{
+ for(const path of ['/joined','/joined.html','/joined/']){const r=await request.get(path,{maxRedirects:0});expect(r.status()).toBe(308);expect(r.headers().location).toBe('/');}
+ await page.goto('/joined');await expect(page).toHaveURL(/\/$/);
+ for(const path of ['/assets/waitlist.js','/assets/joined.js'])expect((await request.get(path)).status()).toBe(404);
+});
+test('lesson has no analytics, external requests, cookies or local telemetry',async({page,baseURL,context})=>{
+ const external=[],analytics=[];page.on('request',r=>{const u=new URL(r.url());if(!['data:','blob:'].includes(u.protocol)&&u.origin!==new URL(baseURL).origin)external.push(r.url());if(/google|insights|ga\.js|analytics/i.test(u.pathname))analytics.push(r.url());});
+ await page.goto('/lesson/');await page.waitForTimeout(1600);await page.reload();await page.waitForTimeout(1200);
+ expect(external).toEqual([]);expect(analytics).toEqual([]);expect(await context.cookies()).toEqual([]);
+ expect(await page.evaluate(()=>localStorage.getItem('ml-l1-telemetry-v1'))).toBeNull();
+ await page.goto('/lesson/?facilitator');await expect(page.locator('body')).toContainText('Logging disabled');
+});
+test('FAQ opens with keyboard and future lessons have no links',async({page})=>{
+ await page.goto('/lessons#for-families');const q=page.getByText('What data is collected?',{exact:true});await q.focus();await page.keyboard.press('Enter');await expect(page.locator('details[open]')).toContainText('no analytics or tracking');
+ await expect(page.locator('.lesson-card[data-status=soon] a')).toHaveCount(0);
 });

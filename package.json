@@ -9,7 +9,10 @@
     "dev": "node scripts/dev-server.mjs",
     "test": "npm run test:api && npm run test:site",
     "test:api": "node --test tests/api.test.mjs tests/production-guard.test.mjs",
-    "test:site": "playwright test"
+    "test:site": "playwright test",
+    "build:lesson": "node scripts/build-lesson.mjs",
+    "build:catalog": "node scripts/build-catalog.mjs",
+    "pretest:site": "npm run build:catalog"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.0"
