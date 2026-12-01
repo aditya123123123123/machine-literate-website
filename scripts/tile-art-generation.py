@@ -14,6 +14,20 @@ STYLE = ("Soft gouache children's storybook painting matching the supplied refer
          "Simple uncluttered composition with one clear focal subject in the CENTER and calm soft background around it so it can be cropped to a square. "
          "Absolutely NO text, letters, numbers, writing, labels, logos or watermarks anywhere.")
 JOBS = {
+ 'keepers-album': ("Wide 3:2 painted scene, no people: keeper Fern's old photo album open on a wooden table in a sunlit sanctuary. "
+   "The open album is the large central focal subject, filling most of the image. Only FOUR large simple square photographs, two on each page. "
+   "Both photographs on the left show a little sky-blue ROUND-eared Mallow beside a blue pond; both photographs on the right show a golden-orange "
+   "POINTY-eared Sparkit in a grassy meadow. Each photograph shows exactly one creature, with clearly distinct ears. "
+   "Wide cream photo borders, no captions or writing. A fern sprig beside the album, otherwise very little clutter. "
+   "Make the open book silhouette and the two contrasting photo groups readable even as a tiny thumbnail. No human faces. ",
+   ['tiles/teach-the-sorter.webp', 'mail-desk.webp', 'C:warm-pointy-1.webp', 'C:cool-round-0.webp']),
+ 'rules-vs-examples': ("Wide 3:2 painted scene, no people: a cozy wooden sanctuary gate with TWO contrasting friendly wood-and-brass machines "
+   "side by side close together in the center, large and easy to read. LEFT machine is a simple squat wooden rule box with two chunky brass levers "
+   "and one big BLANK cream rule card mounted on its front, no markings at all. RIGHT machine is the reference learning sorter with a funnel hopper, "
+   "round blank blue glass lens and two short brass chutes. Between them behind the low gate, a curious large ROUND lavender Puffcap creature "
+   "peeks over the gate; a distinctive broad cap-like tuft on its head and tiny round ears, friendly dot eyes. Exactly one creature, no humans. "
+   "Keep all three silhouettes central and close, unobstructed, with calm soft meadow background. No signs, symbols, writing or human faces. ",
+   ['tiles/teach-the-sorter.webp', 'sorter.webp', 'C:cool-round-0.webp']),
  'teach-the-sorter': ("Wide 3:2 painted scene: the friendly wood-and-brass sorting machine from the reference (funnel hopper on top, big blank round glass lens, "
    "two brass chutes to lower left and lower right) standing in a sunlit meadow clearing. The little golden-orange POINTY-eared creature from the reference "
    "sits happily at the bottom of the LEFT chute; the little sky-blue ROUND-eared creature sits at the bottom of the RIGHT chute. Exactly two creatures, "

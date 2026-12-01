@@ -10,7 +10,14 @@ for(const route of ['/','/lessons'])test(`catalog matches single data source ${r
   await expect(card.getByRole('heading',{name:lesson.title,exact:true})).toBeVisible();
   if(route==='/lessons')await expect(card).toContainText(lesson.takeaway);else await expect(card).not.toContainText(lesson.takeaway);
   if(lesson.status==='live')await expect(card).toHaveAttribute('href',lesson.href);
-  else {await expect(card).toContainText('Soon');await expect(card.locator('a,button')).toHaveCount(0);}
+  else {
+   await expect(card).toContainText('Soon');await expect(card.locator('a,button')).toHaveCount(0);
+   const img=card.locator('img');await img.scrollIntoViewIfNeeded();
+   await expect(img).toHaveAttribute('src',lesson.thumbnail);await expect(img).toHaveAttribute('alt','');
+   await expect(img).toHaveAttribute('srcset',`${lesson.thumbnail.replace('.webp','-600.webp')} 600w, ${lesson.thumbnail} 1200w`);
+   await expect.poll(()=>img.evaluate(n=>n.complete&&n.naturalWidth>0)).toBe(true);
+   expect(await img.evaluate(n=>getComputedStyle(n).filter)).toContain('grayscale(0.55)');
+  }
  }
 });
 test('catalog works without JavaScript',async({browser,baseURL})=>{

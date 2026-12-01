@@ -16,35 +16,35 @@
     "thumbnailPosition": "50% 50%"
   },
   {
-    "id": "check-the-source",
+    "id": "keepers-album",
     "number": 2,
-    "title": "Where did that answer come from?",
-    "takeaway": "Check the source behind an AI answer before you trust it.",
+    "title": "The Old Keeper's Album",
+    "takeaway": "A sorter learned from old photos and picked up a clue nobody meant to teach it. Find the hidden pattern.",
     "minutes": null,
     "steps": null,
     "grades": "5–12",
     "track": "Foundations",
     "status": "soon",
     "href": null,
-    "thumbnail": "/art/tiles/check-the-source.webp",
+    "thumbnail": "/art/tiles/keepers-album.webp",
     "color": "#b8caec",
     "motif": "source",
-    "thumbnailPosition": "40% 60%"
+    "thumbnailPosition": "50% 50%"
   },
   {
-    "id": "human-judgment",
+    "id": "rules-vs-examples",
     "number": 3,
-    "title": "When should a person decide?",
-    "takeaway": "Work out when a decision needs human judgment.",
+    "title": "Rule Writer vs. Example Learner",
+    "takeaway": "Two machines want the gate job: one follows your rule, one learns from examples. Then a new creature shows up.",
     "minutes": null,
     "steps": null,
     "grades": "5–12",
     "track": "Foundations",
     "status": "soon",
     "href": null,
-    "thumbnail": "/art/tiles/human-judgment.webp",
+    "thumbnail": "/art/tiles/rules-vs-examples.webp",
     "color": "#eab99e",
     "motif": "judgment",
-    "thumbnailPosition": "40% 45%"
+    "thumbnailPosition": "50% 50%"
   }
 ]
