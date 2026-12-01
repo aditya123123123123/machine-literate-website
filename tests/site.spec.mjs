@@ -28,7 +28,7 @@ test('joined redirects home and removed assets 404',async({request,page})=>{
  await page.goto('/joined');await expect(page).toHaveURL(/\/$/);
  for(const path of ['/assets/waitlist.js','/assets/joined.js'])expect((await request.get(path)).status()).toBe(404);
 });
-test('lesson has no analytics, external requests, cookies or local telemetry',async({page,baseURL,context})=>{
+test('lesson has no third-party analytics, external requests, cookies or local telemetry',async({page,baseURL,context})=>{
  const external=[],analytics=[];page.on('request',r=>{const u=new URL(r.url());if(!['data:','blob:'].includes(u.protocol)&&u.origin!==new URL(baseURL).origin)external.push(r.url());if(/google|insights|ga\.js|analytics/i.test(u.pathname))analytics.push(r.url());});
  await page.goto('/lesson/');await page.waitForTimeout(1600);await page.reload();await page.waitForTimeout(1200);
  expect(external).toEqual([]);expect(analytics).toEqual([]);expect(await context.cookies()).toEqual([]);
@@ -36,6 +36,6 @@ test('lesson has no analytics, external requests, cookies or local telemetry',as
  await page.goto('/lesson/?facilitator');await expect(page.locator('body')).toContainText('Logging disabled');
 });
 test('FAQ opens with keyboard and future lessons have no links',async({page})=>{
- await page.goto('/lessons#for-families');const q=page.getByText('What data is collected?',{exact:true});await q.focus();await page.keyboard.press('Enter');await expect(page.locator('details[open]')).toContainText('no analytics or tracking');
+ await page.goto('/lessons#for-families');const q=page.getByText('What data is collected?',{exact:true});await q.focus();await page.keyboard.press('Enter');await expect(page.locator('details[open]')).toContainText('random per-attempt ID');
  await expect(page.locator('.lesson-card[data-status=soon] a')).toHaveCount(0);
 });
