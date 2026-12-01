@@ -230,3 +230,6 @@ This section supersedes the earlier homepage description. Reference lock: Duolin
 - Each 1200×800 + 600w WebP (29–98 KB), local only, `alt=""` (decorative; titles carry meaning), lazy-loaded, explicit width/height. Soon art is greyscaled 55% so Lesson 1 stays primary.
 - Checked for text artifacts, hands, extra limbs: judgment variant A rejected (ambiguous hands), B shipped. No wording changes.
 - Spec change: the previous "home shows no characters" test now allows only these three local tile paintings plus the logo.
+
+## Pass 6: Team tab restored + release
+- Main nav: Lessons · For teachers & parents · Get involved · **Team** · Start Lesson 1 (all six pages; `aria-current` on /team header link only). Approved for live release by Aditya 2026-11-30.

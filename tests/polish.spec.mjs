@@ -27,7 +27,7 @@ for(const route of ['/','/lessons'])test(`collection single links and motif clea
  expect(external).toEqual([]);await page.locator('[data-lesson-id][data-status=live]').click();await expect(page).toHaveURL(/\/lesson\/$/);
 });
 test('family section moves intact to lessons and shared nav is reduced',async({page})=>{
- await page.goto('/');await expect(page.locator('#for-families,#mission,#contact')).toHaveCount(0);await expect(page.locator('.site-nav a')).toHaveText(['Lessons','For teachers & parents','Get involved','Start Lesson 1 →']);
+ await page.goto('/');await expect(page.locator('#for-families,#mission,#contact')).toHaveCount(0);await expect(page.locator('.site-nav a')).toHaveText(['Lessons','For teachers & parents','Get involved','Team','Start Lesson 1 →']);
  await page.goto('/lessons#for-families');await expect(page.locator('#for-families')).toBeInViewport();await expect(page.locator('.home-faq details')).toHaveCount(3);
  const before=execFileSync('git',['show','c2a7a01:public/index.html'],{encoding:'utf8'}).match(/<section id="for-families".*?<\/section>/s)[0];expect(readFileSync('public/lessons.html','utf8')).toContain(before);
 });

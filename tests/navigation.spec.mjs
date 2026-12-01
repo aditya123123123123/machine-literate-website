@@ -19,8 +19,8 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
     for (const [route, label] of routes) {
-      if (width < 801 && !['/team','/impact'].includes(route)) await page.getByRole('button', { name: 'Menu' }).click();
-      await page.locator(['/team','/impact'].includes(route)?'.footer-links':'.site-nav').getByRole('link', { name: label, exact: true }).click();
+      if (width < 801 && route !== '/impact') await page.getByRole('button', { name: 'Menu' }).click();
+      await page.locator(route === '/impact' ? '.footer-links' : '.site-nav').getByRole('link', { name: label, exact: true }).click();
       await expect(page).toHaveURL(new RegExp(`${route === '/' ? '/' : route}$`));
       await expect(page.locator('a[aria-current=page]')).toHaveText(label);
       await expect(page.locator('a[aria-current=page]')).toHaveCount(1);
