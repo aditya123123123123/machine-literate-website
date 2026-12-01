@@ -43,7 +43,7 @@ test('leaves preview and local builds alone', () => {
 
 test('vercel.json runs the guard as the build command', () => {
   const config = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url)));
-  assert.equal(config.buildCommand, 'node deploy/production-guard.mjs');
+  assert.equal(config.buildCommand, 'node deploy/production-guard.mjs && node scripts/build-catalog.mjs');
 });
 
 test('.vercelignore does not strip the guard from the upload', () => {
