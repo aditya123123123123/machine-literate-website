@@ -231,5 +231,27 @@ This section supersedes the earlier homepage description. Reference lock: Duolin
 - Checked for text artifacts, hands, extra limbs: judgment variant A rejected (ambiguous hands), B shipped. No wording changes.
 - Spec change: the previous "home shows no characters" test now allows only these three local tile paintings plus the logo.
 
+## Lesson analytics — pending Katie approval
+
+Implementation: separate first-party module; facilitator telemetry still disabled by the fail-closed build patch. Source commit `0095016e73ff87993dee4bcb58266d420e598c6b`. Private report: `/admin/learn`, bearer-token API, sessionStorage-only token. No marketing analytics on that page. Report layout reference: Plausible Analytics, Mobbin screen `3db69c73-30b1-47ff-8698-4fa9a403b9e6` (summary then step/day tables).
+
+Drop-off timing is deliberately conservative because receipts are rounded to the hour: an incomplete attempt appears only when its entire possible receipt hour is more than 30 minutes old. Counts are attempts, not people; delivery is best effort. Simultaneous tabs sharing an attempt can undercount through deduplication. The current lesson has no hint control; keeper events are supported for future controls. Before any production release, approve the wording and verify hosting-log retention and the COPPA internal-operations basis.
+
+Privacy copy (supersedes the earlier no-learning-data claim; not approved for production):
+
+Lesson 1 does not ask for an account or personal details. To improve our lessons, we collect the lesson and build version, a random attempt ID, event order, step numbers, starts, resumes, completed steps, wrong-try counts, hint openings, exits, restarts and completion, visible time spent, and a phone-or-desktop label. We store receipt time rounded to the hour. The attempt ID is saved in your browser only for that lesson attempt; it is removed on completion and replaced when you start over. It is not a permanent browser ID and is not used across lessons.
+
+These records go only to our own site, with no third-party analytics scripts in the lesson. Our lesson analytics database does not store IP addresses, user-agent strings, names, contact details, answers, typed text or pointer coordinates. Our hosting providers still process network requests to deliver the site. We use lesson records only to improve lessons, never to contact learners, build personal profiles, advertise or sell data. Records are excluded from reports after 12 months and deleted on the next analytics request.
+
+To turn off lesson analytics, use a browser with Global Privacy Control or Do Not Track enabled, or add ?nolog to the lesson URL. Progress and a motion preference are saved only in your browser on your device. Clearing browser storage removes your saved progress, preferences and attempt ID; it does not erase records already sent to us.
+
+FAQ copy (pending Katie approval): We collect lesson steps, visible time and event counts under a random per-attempt ID to improve lessons, not to contact learners or advertise. Progress stays in this browser. See our <a href="/privacy">privacy policy</a> for fields, retention and ways to turn off lesson analytics.
+
+Last updated: December 1, 2026. No lesson instructional copy or resume toast changed. The existing local progress replay is unchanged. Preview is dry-run; no production deployment is authorized.
+
+Verification: lesson `npm test` 161/161 (baseline 149); lesson TypeScript/Vite build passes. Site `npm test`: 33 API/guard + 276 Playwright passes in Chromium/WebKit (baseline suite 24 + 264; initial baseline browser launch was blocked by missing Chromium, subsequently installed). Added full completion, abandonment beacon, exact-step resume, attempt rotation, GPC/DNT/?nolog and private-report tests. Local PostgreSQL 17 exercised the actual extracted DDL/insert/prune SQL, duplicate delivery, hour rounding, expired-row deletion and persisted-row aggregation inside a rolled-back isolated schema. No production database requests were made. Logs: `~/.hermes/cache/scratch/{lesson-analytics-before,lesson-analytics-after,lesson-analytics-build,site-analytics-before,site-analytics-final,lesson-analytics-browser,lesson-analytics-postgres}.log`.
+
+`ANALYTICS_TOKEN` was generated into `~/.config/machine-literate/analytics-token` (0600) and configured as a hidden Secret in Preview and Production, as requested; this does not deploy production. Keep it out of source, URLs and logs. Vercel settings still identify `main` as the production branch. Owner/Katie approval and hosting/privacy review remain release gates.
+
 ## Pass 6: Team tab restored + release
 - Main nav: Lessons · For teachers & parents · Get involved · **Team** · Start Lesson 1 (all six pages; `aria-current` on /team header link only). Approved for live release by Aditya 2026-11-30.

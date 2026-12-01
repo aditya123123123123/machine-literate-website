@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 
 const scriptPath = '/_vercel/insights/script.js';
 const pages = readdirSync(new URL('../public/', import.meta.url), { recursive: true })
-  .filter(path => path.endsWith('.html') && !path.startsWith('lesson/')).sort();
+  .filter(path => path.endsWith('.html') && !path.startsWith('lesson/') && !path.startsWith('admin/')).sort();
 
 for (const path of pages) {
   test(`Web Analytics loads once on ${path}`, async ({ page, baseURL, context }) => {

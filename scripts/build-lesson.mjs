@@ -16,7 +16,7 @@ for (const dir of dirs) {
   try { await access(join(root,'public',dir)); if (!previous?.rootAssetCopies?.includes(dir)) throw new Error(`Root asset collision: ${dir}`); }
   catch(e) { if (e.code !== 'ENOENT') throw e; }
 }
-execFileSync(process.execPath,[join(source,'node_modules/vite/bin/vite.js'),'build','--base','/lesson/','--outDir',out,'--emptyOutDir','--minify','false'],{cwd:source,stdio:'inherit'});
+execFileSync(process.execPath,[join(source,'node_modules/vite/bin/vite.js'),'build','--base','/lesson/','--outDir',out,'--emptyOutDir','--minify','false'],{cwd:source,stdio:'inherit',env:{...process.env,VITE_LESSON_BUILD:sha.slice(0,12)}});
 // The source's facilitator recorder is for private testing, not public learners.
 // Patch only generated output; fail closed if the source shape changes.
 let disabled=0;
