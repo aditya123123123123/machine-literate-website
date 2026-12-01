@@ -19,7 +19,7 @@ test('home starts the hosted lesson without signup',async({page})=>{
  await expect(page.getByRole('heading',{name:'Teach the Sorter',exact:true})).toBeAttached();await expect(page.getByRole('button',{name:'Next',exact:true})).toBeVisible();
 });
 test('retired copy and UI absent in every marketing page and sitemap',async({page,request})=>{
- for(const path of routes){await page.goto(path);expect(await page.locator('body').innerText()).not.toMatch(/waitlist|in development|not yet open|be first when lessons open/i);expect(await page.content()).not.toMatch(/waitlist\.js|joined\.js|id="waitlist"/);}
+ for(const path of routes){await page.goto(path);if(path!=='/lesson/')expect(await page.content()).not.toMatch(/no account|no sign-?up|without an account/i);expect(await page.locator('body').innerText()).not.toMatch(/waitlist|in development|not yet open|be first when lessons open/i);expect(await page.content()).not.toMatch(/waitlist\.js|joined\.js|id="waitlist"/);}
  const map=await(await request.get('/sitemap.xml')).text();expect(map).toContain('/lesson/');expect(map).not.toContain('/joined');
  for(const name of readdirSync('public').filter(n=>n.endsWith('.html')))expect(readFileSync(`public/${name}`,'utf8')).not.toMatch(/waitlist|in development|not yet open/i);
 });
@@ -36,6 +36,6 @@ test('lesson has no analytics, external requests, cookies or local telemetry',as
  await page.goto('/lesson/?facilitator');await expect(page.locator('body')).toContainText('Logging disabled');
 });
 test('FAQ opens with keyboard and future lessons have no links',async({page})=>{
- await page.goto('/');const q=page.getByText('What data is collected?',{exact:true});await q.focus();await page.keyboard.press('Enter');await expect(page.locator('details[open]')).toContainText('no analytics or tracking');
+ await page.goto('/lessons#for-families');const q=page.getByText('What data is collected?',{exact:true});await q.focus();await page.keyboard.press('Enter');await expect(page.locator('details[open]')).toContainText('no analytics or tracking');
  await expect(page.locator('.lesson-card[data-status=soon] a')).toHaveCount(0);
 });

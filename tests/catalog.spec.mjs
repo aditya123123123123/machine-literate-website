@@ -4,24 +4,24 @@ import {renderCatalog} from '../scripts/build-catalog.mjs';
 const lessons=JSON.parse(readFileSync('public/assets/lessons.json','utf8'));
 for(const route of ['/','/lessons'])test(`catalog matches single data source ${route}`,async({page})=>{
  await page.goto(route);
- await expect(page.locator('.lesson-card')).toHaveCount(lessons.length);
+ await expect(page.locator('[data-lesson-id]')).toHaveCount(lessons.length);
  for(const lesson of lessons){
   const card=page.locator(`[data-lesson-id="${lesson.id}"]`);
   await expect(card.getByRole('heading',{name:lesson.title,exact:true})).toBeVisible();
-  await expect(card).toContainText(lesson.takeaway);
+  if(route==='/lessons')await expect(card).toContainText(lesson.takeaway);else await expect(card).not.toContainText(lesson.takeaway);
   if(lesson.status==='live')await expect(card).toHaveAttribute('href',lesson.href);
   else {await expect(card).toContainText('Soon');await expect(card.locator('a,button')).toHaveCount(0);}
  }
 });
 test('catalog works without JavaScript',async({browser,baseURL})=>{
  const context=await browser.newContext({javaScriptEnabled:false});const page=await context.newPage();await page.goto(baseURL+'/lessons');
- await expect(page.locator('.lesson-card')).toHaveCount(lessons.length);await context.close();
+ await expect(page.locator('[data-lesson-id]')).toHaveCount(lessons.length);await context.close();
 });
-test('adding data alone renders twelve cards without layout edits',async({page})=>{
- await page.goto('/lessons');
+for(const route of ['/','/lessons'])test(`adding data alone renders twelve cards without layout edits ${route}`,async({page})=>{
+ await page.goto(route);
  const added=Array.from({length:12},(_,i)=>({...lessons[i%lessons.length],id:`test-${i}`,number:i+1}));
- await page.locator('.lesson-grid').evaluate((node,html)=>node.outerHTML=html,renderCatalog(added));
- await expect(page.locator('.lesson-card')).toHaveCount(12);
+ await page.locator(route==='/'?'.home-tile-grid':'.lesson-grid').evaluate((node,html)=>node.outerHTML=html,renderCatalog(added,route==='/'?'home':'full'));
+ await expect(page.locator('[data-lesson-id]')).toHaveCount(12);
  for(const width of [390,768,1440]){await page.setViewportSize({width,height:900});expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBe(0);}
 });
 test('numbered lesson alias redirects to hosted lesson',async({request,page})=>{

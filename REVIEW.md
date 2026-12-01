@@ -173,3 +173,45 @@ Screenshots: `/Users/openclaw/Documents/Machine-Literate/review/lesson-live-evid
 - **Retained endpoint decision:** removing the form does not disable `/api/waitlist`; valid production POSTs can still insert new rows. Decide whether to retire new writes while retaining existing contacts. Do not delete signup data as part of UI cleanup. Confirm the real database and an authorized launch-email workflow separately.
 - **Source/build and access review:** the recorded source SHA is provenance, not an enforced build lock. Validate all lesson destinations and re-review the disabled telemetry gate after rebuilds. Automated accessibility checks do not replace the learner accessibility review still promised by the site. The homepage’s device-only data claim should receive the same approval as Privacy.
 - **Final polish / evidence:** this review is pinned to the HEAD above; home, catalog and shape-experiment copy may change. Reconcile those tables and regenerate screenshots/tests before final sign-off. No site files, git staging, commits or pushes were performed for this documentation task.
+
+## Pass 4 — simplify (pending Katie/Aditya approval)
+
+This section supersedes the earlier homepage description. Reference lock: Duolingo [hero](https://mobbin.com/sites/sections/850be334-dba5-4362-bc23-1c1c376fd7fe), Brilliant [tiles](https://mobbin.com/sites/sections/5c010784-dabe-4bc2-88bf-3407854f32ca), ClickUp [status](https://mobbin.com/sites/sections/64a73f1b-c5b8-434f-a754-7b6ef6cd60ca), Clay [one-action restraint](https://mobbin.com/sites/sections/8d999ec9-d85c-4019-bda6-339f3b55a455).
+
+### Audemy reference
+
+[Audemy](https://audemy.org/) supplied general ideas only, per the owner's addendum: tactile 3px #1F2328 borders with 4px hard shadows on the hero button and homepage lesson tiles, a 2px press-in hover/focus state, one yellow-highlighted phrase (AI lessons), ±1deg Soon-tile tilt, and a pale organic background behind the row. Reduced motion disables the movement and transition. The live tile remains straight. No mascot, statistics, sponsor wall, testimonials, press, copy or assets were borrowed. The optional product screenshot was not used; tiles remain the hero visual, with no sample lesson.
+
+### Learner-visible wording log (old → new)
+
+| Page / location | Old → new |
+|---|---|
+| All six marketing-page headers | Lessons · For teachers & parents · Impact · Team · Get involved · Start Lesson 1 → → Lessons · For teachers & parents · Get involved · Start Lesson 1 →. Impact and Team moved to the footer; family destination changed from /#for-families to /lessons#for-families. |
+| All six marketing-page footers | Privacy → Impact · Team · Privacy. Cookie settings and nonprofit facts unchanged. |
+| / and /lessons, description and og:description | Free AI lessons for grades 5–12. Teach the Sorter and discover how AI learns. Start Lesson 1 with no account or coding needed. → Hands-on AI lessons for grades 5–12 from Machine Literate, a nonprofit. Start with Lesson 1: Teach the Sorter. |
+| /, hero | FREE AI LESSONS FOR GRADES 5–12 → removed. AI makes guesses. Make up your own mind. → Hands-on AI lessons for grades 5–12. |
+| /, hero | Teach an AI. Catch its mistakes. Find out what it actually learned in short lessons you can try for yourself. → removed. Free. No account. About 15 minutes. → removed. |
+| /, secondary link | See all lessons → → All lessons →, relocated below the tiles. Start Lesson 1 → remains unchanged. |
+| /, collection | Visible Lessons heading → visually hidden Lessons heading. One lesson to try now. More ways to think about AI on the way. / Foundations / Grades 5–12 · No coding needed / Up next → removed from home; fuller catalog remains on /lessons. |
+| /, live tile | 01 / Lesson 1 · Ready to try / Teach the Sorter / See how the examples you choose change what an AI learns. / 12 short steps · about 15 min · no sign-up / Start → → 01 / Start → / Teach the Sorter. |
+| /, second tile | 02 / Lesson 2 / Where did that answer come from? / Check the source behind an AI answer before you trust it. / Soon → 02 / Soon / Where did that answer come from? |
+| /, third tile | 03 / Lesson 3 / When should a person decide? / Work out when a decision needs human judgment. / Soon → 03 / Soon / When should a person decide? |
+| /lessons, introduction | Free lessons, no account and no coding needed. → removed. |
+| /lessons, live-card metadata | 12 short steps · about 15 min · no sign-up → 12 short steps · about 15 min. |
+| /lessons, family invitation | Learning together? / Find practical details for your classroom or your kitchen table. / For teachers & parents → → full family section moved here, below the catalog, at #for-families. |
+| /impact, status | Lesson 1 is live · Free · No sign-up → Lesson 1 is live · Free. |
+| /get-involved, /team, /privacy | No body-copy edits; only the shared navigation/footer moves above. |
+
+### Removed and moved sections
+
+- **Sample lesson removed completely from home:** aside, script, CSS and tests. Removed text: Try a tiny experiment; Same shape. Different guess.; Teach it triangles and circles. Which clue will it use?; 1. Pick its training examples; One color per shape; Mix up the colors; 2. Try something new; A purple triangle; Test it →; Pick examples, then test.; If every triangle is yellow, a model might learn color instead of shape. Vary the colors to give it a better clue.; Turn on JavaScript to choose examples and test a guess.; A rule-based simulation, not a trained AI. Real models can learn other shortcuts, too. All answer-state text in the deleted script is retired with the experiment.
+- **For teachers & parents and FAQ moved verbatim to /lessons#for-families:** A lesson worth talking about.; Leave time to compare guesses, not just finish the steps. One device is enough to explore together.; At home; Try it together.; Try the lesson together or let your child explore.; Afterward, ask: “What did you change to help the AI learn what you meant to teach?”; In class; Make room for a discussion.; Use the lesson as a short activity, then compare ideas. Which examples helped? Why did the first ones fall short?; A few practical things. All three questions (What data is collected?; What grades is it for?; Can I use a phone or Chromebook?) and their answers are unchanged, including the full data/privacy answer and privacy link.
+- **Mission removed from home:** A nonprofit with a simple mission; Help every student understand the AI around them.; Machine Literate is a nonprofit. We build free, hands-on lessons so young people can question AI, test its answers and make their own choices.; See where we started →. Existing /impact mission content retained, not duplicated.
+- **Contact section removed from home:** Built together; Bring your curiosity.; Teachers, parents, writers, designers, developers: there’s room for you here.; Get involved →; volunteer@machineliterate.org. Existing /get-involved content retained, not duplicated.
+
+### Verification and remaining review caveat
+
+- Fresh `npm test`: 24 API/guard passes and 264 Playwright passes, zero failures (browser run 36.9s). Analytics, GA, privacy, volunteer and production guard checks retained. Frozen public/lesson and logo unchanged.
+- Chromium measurements against an isolated server loading the current builder: main has 31 words (34 whitespace tokens including arrows), 2 sections. Heights: 1440px viewport = 1154px; 390px = 1331px. H1, hero button and the entire Lesson 1 tile fit at 1440×900 and 390×844. Overflow: 0px at 320/390/768/1440. Axe: 0 violations on / and /lessons. External request hosts on /: none on the local preview; existing production-only analytics wiring remains unchanged.
+- Required `capture-review.mjs` ran against the Tailnet preview. That long-running process still has the old catalog builder cached and regenerates old cards on / requests. It was not restarted, per instruction. Final screenshots were therefore regenerated from a separate temporary local server using the same capture script, and personally inspected at desktop/mobile: no clipped or cramped text found. This is a preview-process caveat, not a claim that its / route renders the new tile variant. Rebuilt the catalog after the final preview health checks to restore the correct generated files.
+- `curl -sk` returned 200 for preview /, /lessons and /lesson/. Forbidden account/sign-up phrase scan excludes frozen public/lesson. Evidence: ../lesson-live-evidence/test-pass4-final.log, measure-pass4.json and screens/home-1440.png / home-390.png. No push or deployment; approval and resolving the cached preview builder remain with the owner.

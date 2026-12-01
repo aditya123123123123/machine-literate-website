@@ -19,17 +19,17 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
     for (const [route, label] of routes) {
-      if (width < 801) await page.getByRole('button', { name: 'Menu' }).click();
-      await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: label, exact: true }).click();
+      if (width < 801 && !['/team','/impact'].includes(route)) await page.getByRole('button', { name: 'Menu' }).click();
+      await page.locator(['/team','/impact'].includes(route)?'.footer-links':'.site-nav').getByRole('link', { name: label, exact: true }).click();
       await expect(page).toHaveURL(new RegExp(`${route === '/' ? '/' : route}$`));
-      await expect(page.locator('.site-nav [aria-current=page]')).toHaveText(label);
-      await expect(page.locator('.site-nav [aria-current=page]')).toHaveCount(1);
+      await expect(page.locator('a[aria-current=page]')).toHaveText(label);
+      await expect(page.locator('a[aria-current=page]')).toHaveCount(1);
       await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', `https://machineliterate.org${route}`);
       await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', `https://machineliterate.org${route}`);
       if (width < 801) await expect(page.locator('.nav-toggle')).toHaveAttribute('aria-expanded', 'false');
     }
     await page.goBack();
-    await expect(page.locator('.site-nav [aria-current=page]')).toHaveText('Impact');
+    await expect(page.locator('a[aria-current=page]')).toHaveText('Impact');
   });
   for (const route of pageRoutes) {
     test(`axe accessibility ${route} @ ${width}`, async ({ page }) => {
@@ -82,7 +82,7 @@ test('mobile disclosure: keyboard, Escape, outside click, focus exit and resize'
   await expect(page.locator('.site-nav')).toBeHidden();
   await toggle.click();
   await page.getByRole('navigation').getByRole('link', { name: 'For teachers & parents', exact: true }).click();
-  await expect(page).toHaveURL(/\/#for-families$/);
+  await expect(page).toHaveURL(/\/lessons#for-families$/);
   await expect(page.locator('#for-families')).toBeInViewport();
 });
 
@@ -91,9 +91,9 @@ test('mobile navigation works with JavaScript disabled', async ({ browser, baseU
   const page = await context.newPage();
   await page.goto(`${baseURL}/`);
   await expect(page.locator('.nav-toggle')).toBeHidden();
-  await page.getByRole('navigation').getByRole('link', { name: 'Team', exact: true }).click();
+  await page.locator('.footer-links').getByRole('link', { name: 'Team', exact: true }).click();
   await expect(page).toHaveURL(`${baseURL}/team`);
-  await page.getByRole('navigation').getByRole('link', { name: 'Impact', exact: true }).click();
+  await page.locator('.footer-links').getByRole('link', { name: 'Impact', exact: true }).click();
   await expect(page).toHaveURL(`${baseURL}/impact`);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   await context.close();
@@ -263,7 +263,7 @@ test('new pages are honest draft content and sitemap routes resolve', async ({ p
 });
 
 test('public contact links use the volunteer@ org address, never Gmail', async ({ page }) => {
-  for (const path of ['/', '/get-involved', '/privacy']) {
+  for (const path of ['/get-involved', '/privacy']) {
     await page.goto(path);
     const mailtos = page.locator('a[href^="mailto:"]');
     expect(await mailtos.count()).toBeGreaterThan(0);
@@ -285,11 +285,11 @@ test('every page footer shows legal name, EIN and mailing address', async ({ pag
   }
 });
 
-test('homepage states the mission; every footer names both official domains', async ({ page }) => {
-  await page.goto('/');
-  const mission = page.locator('#mission');
-  await expect(mission.getByRole('heading', { level: 2 })).toHaveText('Help every student understand the AI around them.');
-  await expect(mission).toContainText('Machine Literate is a nonprofit.');
+test('team retains the mission; every footer names both official domains', async ({ page }) => {
+  await page.goto('/team');
+  const mission = page.locator('#join-team');
+  await expect(mission.getByRole('heading', { level: 2 })).toHaveText(/Help every student understand\s*the AI around them\./);
+  await expect(page.locator('footer')).toContainText('501(c)(3) nonprofit');
   for (const path of pageRoutes) {
     await page.goto(path);
     await expect(page.locator('footer .footer-domains')).toHaveText('Official websites: machineliterate.org and machineliterate.com');
