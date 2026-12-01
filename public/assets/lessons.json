@@ -10,7 +10,9 @@
     "track": "Foundations",
     "status": "live",
     "href": "/lesson/",
-    "thumbnail": null
+    "thumbnail": null,
+    "color": "#f3cf57",
+    "motif": "sort"
   },
   {
     "id": "check-the-source",
@@ -23,7 +25,9 @@
     "track": "Foundations",
     "status": "soon",
     "href": null,
-    "thumbnail": null
+    "thumbnail": null,
+    "color": "#b8caec",
+    "motif": "source"
   },
   {
     "id": "human-judgment",
@@ -36,6 +40,8 @@
     "track": "Foundations",
     "status": "soon",
     "href": null,
-    "thumbnail": null
+    "thumbnail": null,
+    "color": "#eab99e",
+    "motif": "judgment"
   }
 ]
