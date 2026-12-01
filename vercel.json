@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": "node deploy/production-guard.mjs && node scripts/build-catalog.mjs",
+  "buildCommand": "node deploy/production-guard.mjs",
   "outputDirectory": "public",
   "cleanUrls": true,
   "trailingSlash": false,
