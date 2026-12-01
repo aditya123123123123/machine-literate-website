@@ -5,7 +5,7 @@ const require = createRequire(import.meta.url);
 const axePath = require.resolve('axe-core/axe.min.js');
 const htmlPages = readdirSync(new URL('../public/', import.meta.url)).filter(name => name.endsWith('.html')).sort();
 const pageRoutes = htmlPages.map(name => name === 'index.html' ? '/' : `/${name.slice(0, -5)}`);
-const routes = [['/', 'Home'], ['/team', 'Team'], ['/impact', 'Impact'], ['/get-involved', 'Get involved']];
+const routes = [['/lessons', 'Lessons'], ['/team', 'Team'], ['/impact', 'Impact'], ['/get-involved', 'Get involved']];
 
 test('static headers remain synchronized', () => {
   const headers = htmlPages.map(name =>
@@ -18,18 +18,18 @@ for (const width of [1440, 390]) {
   test(`route navigation, back, metadata and active state @ ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
-    for (const [route, label] of [...routes.slice(1), routes[0]]) {
-      if (width < 801) await page.getByRole('button', { name: 'Menu' }).click();
-      await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: label, exact: true }).click();
+    for (const [route, label] of routes) {
+      if (width < 801 && route !== '/impact') await page.getByRole('button', { name: 'Menu' }).click();
+      await page.locator(route === '/impact' ? '.footer-links' : '.site-nav').getByRole('link', { name: label, exact: true }).click();
       await expect(page).toHaveURL(new RegExp(`${route === '/' ? '/' : route}$`));
-      await expect(page.locator('.site-nav [aria-current=page]')).toHaveText(label);
-      await expect(page.locator('.site-nav [aria-current=page]')).toHaveCount(1);
+      await expect(page.locator('a[aria-current=page]')).toHaveText(label);
+      await expect(page.locator('a[aria-current=page]')).toHaveCount(1);
       await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', `https://machineliterate.org${route}`);
       await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', `https://machineliterate.org${route}`);
       if (width < 801) await expect(page.locator('.nav-toggle')).toHaveAttribute('aria-expanded', 'false');
     }
     await page.goBack();
-    await expect(page.locator('.site-nav [aria-current=page]')).toHaveText('Get involved');
+    await expect(page.locator('a[aria-current=page]')).toHaveText('Impact');
   });
   for (const route of pageRoutes) {
     test(`axe accessibility ${route} @ ${width}`, async ({ page }) => {
@@ -81,9 +81,9 @@ test('mobile disclosure: keyboard, Escape, outside click, focus exit and resize'
   await expect(toggle).toBeFocused();
   await expect(page.locator('.site-nav')).toBeHidden();
   await toggle.click();
-  await page.getByRole('navigation').getByRole('link', { name: 'Contact', exact: true }).click();
-  await expect(page).toHaveURL(/\/#contact$/);
-  await expect(page.locator('#contact')).toBeInViewport();
+  await page.getByRole('navigation').getByRole('link', { name: 'For teachers & parents', exact: true }).click();
+  await expect(page).toHaveURL(/\/lessons#for-families$/);
+  await expect(page.locator('#for-families')).toBeInViewport();
 });
 
 test('mobile navigation works with JavaScript disabled', async ({ browser, baseURL }) => {
@@ -91,9 +91,9 @@ test('mobile navigation works with JavaScript disabled', async ({ browser, baseU
   const page = await context.newPage();
   await page.goto(`${baseURL}/`);
   await expect(page.locator('.nav-toggle')).toBeHidden();
-  await page.getByRole('navigation').getByRole('link', { name: 'Team', exact: true }).click();
+  await page.locator('.footer-links').getByRole('link', { name: 'Team', exact: true }).click();
   await expect(page).toHaveURL(`${baseURL}/team`);
-  await page.getByRole('navigation').getByRole('link', { name: 'Impact', exact: true }).click();
+  await page.locator('.footer-links').getByRole('link', { name: 'Impact', exact: true }).click();
   await expect(page).toHaveURL(`${baseURL}/impact`);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   await context.close();
@@ -187,9 +187,9 @@ test('draft claims, measurement safeguards, future events and demo anchor', asyn
   await expect(page.locator('.editorial-list dt')).toHaveText(['Explain a change', 'Show the evidence', 'Make a considered choice', 'Improve the experience']);
   await expect(page.locator('.editorial-list')).toContainText('appropriate consent and privacy safeguards');
   await expect(page.locator('.next-grid .seat-label')).toHaveText(['PLANNED · NOT YET SCHEDULED', 'PLANNED · NOT YET SCHEDULED']);
-  await page.getByRole('link', { name: 'Try the demo' }).click();
-  await expect(page).toHaveURL(/\/#demo-prompt$/);
-  await expect(page.locator('#demo-prompt')).toBeInViewport();
+  await page.locator('.demo-invitation').getByRole('link', { name: 'Start Lesson 1' }).click();
+  await expect(page).toHaveURL(/\/lesson\/$/);
+  await expect(page.getByRole('button', {name:'Next',exact:true})).toBeVisible();
 });
 
 test('founder pilot stays separate from planned courses and partner invitations', async ({ page }) => {
@@ -238,13 +238,13 @@ test('redesigned pages respect reduced motion', async ({ page }) => {
 
 test('new pages are honest draft content and sitemap routes resolve', async ({ page, request }) => {
   await page.goto('/impact');
-  await expect(page.locator('.page-hero .status-pill')).toContainText('Not yet open to students');
+  await expect(page.locator('.page-hero .status-pill')).toContainText('Lesson 1 is live');
   await expect(page.locator('.milestone-grid')).toContainText('Two 12-lesson course plans authored');
   await expect(page.locator('.course-grid article').first()).toContainText('Grades 5–8');
   await expect(page.locator('.course-grid article').last()).toContainText('Grades 9–12');
   await expect(page.locator('.section-heading')).toContainText('Neither course requires coding or completion of the other.');
   await page.goto('/team');
-  await expect(page.locator('.open-intro')).toContainText('not yet open to students');
+  await expect(page.locator('.open-intro')).toContainText('Lesson 1 is live');
   const sitemap = await (await request.get('/sitemap.xml')).text();
   for (const route of pageRoutes) {
     if (route === '/joined') expect(sitemap).not.toContain('https://machineliterate.org/joined');
@@ -263,7 +263,7 @@ test('new pages are honest draft content and sitemap routes resolve', async ({ p
 });
 
 test('public contact links use the volunteer@ org address, never Gmail', async ({ page }) => {
-  for (const path of ['/', '/get-involved', '/privacy']) {
+  for (const path of ['/get-involved', '/privacy']) {
     await page.goto(path);
     const mailtos = page.locator('a[href^="mailto:"]');
     expect(await mailtos.count()).toBeGreaterThan(0);
@@ -285,11 +285,11 @@ test('every page footer shows legal name, EIN and mailing address', async ({ pag
   }
 });
 
-test('homepage states the mission; every footer names both official domains', async ({ page }) => {
-  await page.goto('/');
-  const mission = page.locator('#mission');
-  await expect(mission.getByRole('heading', { level: 2 })).toHaveText('Help every student understand the AI around them.');
-  await expect(mission).toContainText('Machine Literate is a nonprofit.');
+test('team retains the mission; every footer names both official domains', async ({ page }) => {
+  await page.goto('/team');
+  const mission = page.locator('#join-team');
+  await expect(mission.getByRole('heading', { level: 2 })).toHaveText(/Help every student understand\s*the AI around them\./);
+  await expect(page.locator('footer')).toContainText('501(c)(3) nonprofit');
   for (const path of pageRoutes) {
     await page.goto(path);
     await expect(page.locator('footer .footer-domains')).toHaveText('Official websites: machineliterate.org and machineliterate.com');

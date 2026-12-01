@@ -19,7 +19,7 @@ for (const name of pages) {
       await page.evaluate(() => document.fonts.ready);
       const logo = page.locator('.site-header .wordmark img');
       await expect(logo).toBeVisible();
-      await expect(logo).toHaveAttribute('src', 'assets/mark.svg');
+      await expect(logo).toHaveAttribute('src', '/assets/mark.svg');
       const result = await logo.evaluate(img => {
         const box = img.getBoundingClientRect();
         const header = img.closest('.site-header').getBoundingClientRect();
@@ -36,7 +36,7 @@ for (const name of pages) {
       });
       expect(result.loaded && result.square && result.inside && result.noTextOverlap).toBe(true);
       expect(result.font).toContain('Bricolage Grotesque');
-      expect(result.highlight).toBe('rgb(255, 216, 77)');
+      expect(result.highlight).toBe('rgba(0, 0, 0, 0)');
     });
   }
 }

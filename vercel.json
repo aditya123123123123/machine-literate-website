@@ -40,5 +40,23 @@
         }
       ]
     }
+  ],
+  "redirects": [
+    {
+      "source": "/joined",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/lessons/1",
+      "destination": "/lesson/",
+      "permanent": false
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/lesson",
+      "destination": "/lesson/index.html"
+    }
   ]
 }
