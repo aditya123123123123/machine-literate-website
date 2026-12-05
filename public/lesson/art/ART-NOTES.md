@@ -1,5 +1,11 @@
 # Storybook art notes
 
+## Dot-free creature revision
+
+The four active `public/creatures/<color>-<ears>.webp` assets preserve the approved 320px sheet art. `design-spec/remove-dots.py` selects warm-pointy-1, warm-round-4, cool-pointy-2 and cool-round-0, masks only dark belly circles, expands the masks four pixels, and fills them with scikit-image biharmonic interpolation. RGBA pixels outside the masks and the entire alpha channel are preserved; output is lossless WebP. The already plain blue round-eared source is unchanged. Original numbered assets and `creature-generation.py` remain historical source/provenance only, not runtime assets. Run the removal script after recreating historical sources, not the historical generator alone.
+
+Original/edited pairs and enlarged bellies were vision-reviewed: no visible circles, rings or contrasting patches; faces, ears, poses, palette and framing retained. No new AI generation was used for this revision.
+
 ## Generator and rights
 Model: `cx/gpt-5.6-sol-image`, via the local 9Router image endpoint.
 AI-generated via cx/gpt-5.6-sol-image for Machine Literate prototype.
