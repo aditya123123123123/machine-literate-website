@@ -66,11 +66,11 @@ function celebrate(host, quiet, small = false) {
   }))).then(cleanup);
   return cleanup;
 }
-const CLUE_ORDER = Object.freeze(["color", "ears", "spots", "size"]);
+const CLUE_ORDER = Object.freeze(["color", "ears", "size"]);
 const NOT_SURE = "Not sure yet";
 const LABELS = ["Sparkit", "Mallow"];
 function validate(t) {
-  if (!t || !["warm", "cool", "neutral"].includes(t.color) || !["pointy", "round"].includes(t.ears) || !Number.isInteger(t.spots) || t.spots < 0 || t.spots > 4 || !["S", "M", "L"].includes(t.size)) throw new TypeError("Invalid traits");
+  if (!t || !["warm", "cool", "neutral"].includes(t.color) || !["pointy", "round"].includes(t.ears) || !["S", "M", "L"].includes(t.size)) throw new TypeError("Invalid traits");
 }
 function fitSorter(examples2) {
   if (!Array.isArray(examples2)) throw new TypeError("Expected examples array");
@@ -98,13 +98,13 @@ function predict(model, traits2) {
 function sortCreature$1(examples2, traits2) {
   return predict(fitSorter(examples2), traits2);
 }
-const G1 = { "color": "warm", "ears": "pointy", "spots": 1, "size": "M" };
-const M1 = { "color": "cool", "ears": "round", "spots": 0, "size": "M" };
-const N1 = { "color": "warm", "ears": "pointy", "spots": 3, "size": "M" };
-const T = { "color": "cool", "ears": "pointy", "spots": 2, "size": "M" };
-const R1 = { "color": "warm", "ears": "pointy", "spots": 3, "size": "M" };
-const R3 = { "color": "cool", "ears": "round", "spots": 4, "size": "M" };
-const U1 = { "color": "warm", "ears": "round", "spots": 4, "size": "M" };
+const G1 = { "color": "warm", "ears": "pointy", "size": "M" };
+const M1 = { "color": "cool", "ears": "round", "size": "M" };
+const N1 = { "color": "warm", "ears": "pointy", "size": "M" };
+const T = { "color": "cool", "ears": "pointy", "size": "M" };
+const R1 = { "color": "warm", "ears": "pointy", "size": "M" };
+const R3 = { "color": "cool", "ears": "round", "size": "M" };
+const U1 = { "color": "warm", "ears": "round", "size": "M" };
 const data = {
   G1,
   M1,
@@ -117,31 +117,27 @@ const data = {
 const palettes = { a: { warm: "#E29A4E", cool: "#3F6E97", neutral: "#8A8C84" } };
 const ink = "#273239", cream = "#F6EDDB";
 function valid(t, p) {
-  if (!t || !["warm", "cool", "neutral"].includes(t.color) || !["pointy", "round"].includes(t.ears) || !Number.isInteger(t.spots) || t.spots < 0 || t.spots > 4 || !["S", "M", "L"].includes(t.size) || !Number.isFinite(p) || p <= 0) throw Error("Invalid traits");
+  if (!t || !["warm", "cool", "neutral"].includes(t.color) || !["pointy", "round"].includes(t.ears) || !["S", "M", "L"].includes(t.size) || !Number.isFinite(p) || p <= 0) throw Error("Invalid traits");
 }
 function root(t, p, content2, grid = 200) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${p}" height="${p}" viewBox="0 0 ${grid} ${grid}" role="img" aria-label="${t.color}, ${t.ears} ears, ${t.spots} spots, size ${t.size}">${content2}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${p}" height="${p}" viewBox="0 0 ${grid} ${grid}" role="img" aria-label="${t.color}, ${t.ears} ears, size ${t.size}">${content2}</svg>`;
 }
 function wrap(t, p, content2) {
   valid(t, p);
   const s = { S: 0.72, M: 0.88, L: 1 }[t.size];
   return root(t, p, `<g transform="translate(100 184) scale(${s}) translate(-100 -184)">${content2}</g>`);
 }
-const SPOTS = { a: [[124, 134, 10], [100, 148, 10], [146, 152, 10], [74, 140, 10]] };
-function spots(t, k) {
-  return `<g fill="${cream}" stroke="none">${SPOTS[k].slice(0, t.spots).map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join("")}</g>`;
-}
 function sticker(t, sizePx) {
   valid(t, sizePx);
   const c = palettes.a[t.color];
   const ears = t.ears === "pointy" ? '<path d="M50 80L35 24Q34 20 39 22L83 61Z M117 61L161 22Q166 20 165 24L150 80Z"/>' : '<path d="M49 81C21 77 21 38 45 34C68 30 84 53 81 70Z M119 70C116 53 132 30 155 34C179 38 179 77 151 81Z"/>';
-  return wrap(t, sizePx, `<g fill="${c}" stroke="${ink}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><path d="M44 143Q18 153 15 126Q5 148 23 161L49 164Z"/>${ears}<path d="M57 161L51 183H75L85 165 M115 165L125 183H149L143 161"/><path d="M72 57L128 57L158 84L170 132Q174 158 148 170L52 170Q26 158 30 132L42 84Z"/></g><g fill="${ink}"><ellipse cx="74" cy="95" rx="7.5" ry="10"/><ellipse cx="126" cy="95" rx="7.5" ry="10"/><path d="M94 110H106L100 116Z"/></g><g fill="${cream}"><circle cx="76.5" cy="91" r="2.6"/><circle cx="128.5" cy="91" r="2.6"/></g>${spots(t, "a")}`);
+  return wrap(t, sizePx, `<g fill="${c}" stroke="${ink}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><path d="M44 143Q18 153 15 126Q5 148 23 161L49 164Z"/>${ears}<path d="M57 161L51 183H75L85 165 M115 165L125 183H149L143 161"/><path d="M72 57L128 57L158 84L170 132Q174 158 148 170L52 170Q26 158 30 132L42 84Z"/></g><g fill="${ink}"><ellipse cx="74" cy="95" rx="7.5" ry="10"/><ellipse cx="126" cy="95" rx="7.5" ry="10"/><path d="M94 110H106L100 116Z"/></g><g fill="${cream}"><circle cx="76.5" cy="91" r="2.6"/><circle cx="128.5" cy="91" r="2.6"/></g>`);
 }
 const creatures = data;
 const examples = (ids) => ids.map((id) => ({ traits: { ...creatures[id] }, label: id === "M1" || id === "R3" || id === "U1" ? "Mallow" : "Sparkit" }));
 const sortCreature = (e, t) => sortCreature$1(e, t);
-const traits = (id) => `${creatures[id].color === "warm" ? "orange" : "blue"}, ${creatures[id].ears} ears, ${creatures[id].spots} ${creatures[id].spots === 1 ? "spot" : "spots"}`;
-const image = (id) => `/creatures/${creatures[id].color}-${creatures[id].ears}-${creatures[id].spots}.webp`;
+const traits = (id) => `${creatures[id].color === "warm" ? "orange" : "blue"}, ${creatures[id].ears} ears`;
+const image = (id) => `/creatures/${creatures[id].color}-${creatures[id].ears}.webp`;
 const fallbackImage = (id) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(sticker(creatures[id], 256))}`;
 const story = [
   "I'm Keeper Fern. Welcome to the Creature Sanctuary — a safe home for creatures.",
@@ -151,8 +147,8 @@ const story = [
 const steps = [
   { title: "Teach the Sorter", short: "Meet the sorter", text: "Use the ears to choose each home.", scene: "An empty sorter stands between Sparkit home and Mallow home." },
   { title: "Two creatures. Two homes.", short: "Teach it", text: "Drag — or tap a creature, then its home.", scene: "Two creatures waiting above two homes. Drag each creature to the home matching its ears, or tap a creature then tap a home." },
-  { title: "Give it a go.", short: "Try it", text: "Predict its home. Then run the Sorter.", scene: "An orange creature with pointy ears and three spots waits above the sorter." },
-  { title: "Where will it go?", short: "Uh-oh", text: "Predict its home. Then run the Sorter.", scene: "A blue creature with pointy ears and two spots waits above the sorter." },
+  { title: "Give it a go.", short: "Try it", text: "Predict its home. Then run the Sorter.", scene: "An orange creature with pointy ears waits above the sorter." },
+  { title: "Where will it go?", short: "Uh-oh", text: "Predict its home. Then run the Sorter.", scene: "A blue creature with pointy ears waits above the sorter." },
   { title: "Which clue did it use?", short: "Why?", text: "Why send THIS one to Mallow? Pick the clue the Sorter used.", scene: "Compare the tricky creature with the two training examples." },
   { title: "Teach one new example", short: "New example", text: "The Sorter thinks blue means Mallow. Which of these 3 would fix its mistake?", scene: "Three new examples wait above the Sorter scene. Drag a creature to the home matching its ears." },
   { title: "Test the new rule.", short: "Real test", text: "Guess its home, then run the Sorter. Three checks.", scene: "Three checks: orange round ears, blue round ears, then the taught blue pointy creature." },
@@ -368,7 +364,7 @@ function transition(old, action2) {
       }
     } else done();
   }
-  if (s.step === 5 && action2.type === "clue") {
+  if (s.step === 5 && action2.type === "clue" && ["color", "ears"].includes(action2.clue)) {
     s.attempts.push(action2);
     if (action2.clue === sortCreature(examples(s.training.filter((x) => x !== "T")), creatures.T).clue) {
       s.feedback = "✓ The Sorter used color. Blue fooled it.";
@@ -423,7 +419,7 @@ function restore(raw) {
       if (a.type === "select" && !["G1", "M1", "R1", "T", "R3"].includes(a.id)) throw Error();
       if (a.type === "place" && (!["G1", "M1", "R1", "T", "R3"].includes(a.id) || !["Sparkit", "Mallow"].includes(a.home))) throw Error();
       if (a.type === "repair" && !["R1", "R3", "T"].includes(a.id)) throw Error();
-      if (a.type === "clue" && !["color", "ears", "spots"].includes(a.clue)) throw Error();
+      if (a.type === "clue" && !["color", "ears"].includes(a.clue)) continue;
       if (["flip", "app-open"].includes(a.type) && !["photos", "email", "music", "voice"].includes(a.card)) throw Error();
       if (a.type === "real-clue" && !["grass", "fur", "legs"].includes(a.value)) throw Error();
       if (a.type === "real-fix" && !["places", "grass"].includes(a.value)) throw Error();
@@ -535,7 +531,7 @@ class Stage {
     const result = s.result?.label;
     const landed = result === "Sparkit" || result === "Mallow";
     const status = id && result !== (creatures[id].ears === "pointy" ? "Sparkit" : "Mallow") ? "Wrong" : "Correct";
-    this.root.innerHTML = `<div class="sort-scene ${landed ? "arrived" : ""}">${house("Sparkit", s.step === 2 && s.training.includes("G1") ? "G1" : landed && result === "Sparkit" ? id : void 0, landed && result === "Sparkit" ? status : "", teaching, done)}<div class="machine-column"><div class="queue">${id && !landed && !teaching ? sprite(id) : ""}</div>${sorter()}</div>${house("Mallow", s.step === 2 && s.training.includes("M1") ? "M1" : landed && result === "Mallow" ? id : void 0, landed && result === "Mallow" ? status : "", teaching, done)}</div>${id && s.step === 7 ? `<p class="scene-traits"><strong>${traits(id).split(", ")[1]}</strong>, ${creatures[id].spots} spots</p>` : ""}`;
+    this.root.innerHTML = `<div class="sort-scene ${landed ? "arrived" : ""}">${house("Sparkit", s.step === 2 && s.training.includes("G1") ? "G1" : landed && result === "Sparkit" ? id : void 0, landed && result === "Sparkit" ? status : "", teaching, done)}<div class="machine-column"><div class="queue">${id && !landed && !teaching ? sprite(id) : ""}</div>${sorter()}</div>${house("Mallow", s.step === 2 && s.training.includes("M1") ? "M1" : landed && result === "Mallow" ? id : void 0, landed && result === "Mallow" ? status : "", teaching, done)}</div>${id && s.step === 7 ? `<p class="scene-traits"><strong>${traits(id).split(", ")[1]}</strong></p>` : ""}`;
     if (landed) {
       this.root.setAttribute("aria-label", `${traits(id)} went to ${result} home. ${status}.`);
     }
@@ -584,8 +580,7 @@ const paths = {
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>',
   print: '<path d="M7 8V3h10v5M7 17H4V9h16v8h-3M7 14h10v7H7ZM17 11h.01"/>',
   color: '<circle cx="12" cy="12" r="9"/><path d="M12 3v18M12 7h6M12 11h8M12 15h7"/>',
-  ears: '<path d="M4 20 7 4l5 7 5-7 3 16M7 16h10"/>',
-  spots: '<circle cx="8" cy="8" r="3"/><circle cx="17" cy="10" r="2"/><circle cx="11" cy="18" r="3"/>'
+  ears: '<path d="M4 20 7 4l5 7 5-7 3 16M7 16h10"/>'
 };
 const icon = (name) => `<svg class="ui-icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`;
 const options = (reduced) => `<div class="header-tools"><button id="options-trigger" class="icon-button" aria-label="More options" aria-haspopup="dialog" aria-expanded="false" aria-controls="lesson-options">⋯</button><div id="lesson-options" class="options-popover" role="dialog" aria-label="More options" hidden><label class="motion-toggle" for="motion"><span class="motion-icon" aria-hidden="true">◐</span><span id="motion-label">Reduce motion</span><input type="checkbox" role="switch" aria-labelledby="motion-label" id="motion" ${reduced ? "checked" : ""}><span class="motion-state" aria-hidden="true"><span class="motion-on">On</span><span class="motion-off">Off</span></span></label><button data-action="restart">${icon("restart")} Start over</button><button data-action="close">${icon("close")} Exit</button></div></div>`;
@@ -634,7 +629,7 @@ function content(s, selected) {
       return `<p id="teach-instructions" class="sr-only">Drag each creature into the scene to its home. Or select a creature, then a home, using tap, Enter or Space.</p><p class="teach-count" role="status">Sorter learned ${s.training.length} of 2</p><div class="interaction teaching"><div class="teach-waiting" aria-label="Creatures waiting for a home">${["M1", "G1"].map((id) => `<div class="waiting-slot" data-waiting="${id}">${s.training.includes(id) ? '<span class="taught-placeholder">Done ✓</span>' : card(id, `data-creature="${id}" aria-pressed="${selected === id}" aria-describedby="teach-instructions"`, selected === id ? "Picked" : "")}</div>`).join("")}</div></div>`;
     case 5: {
       const last = s.attempts.filter((a) => a.type === "clue").at(-1);
-      return `<div class="interaction evidence ${solved ? "revealed" : ""}">${["G1", "M1", "T"].map((id) => `<div class="memory-pair ${id === "T" ? "tricky" : ""}">${id === "T" ? `<span class="wrong-home">${icon("close")} Wrong home</span>` : ""}<div class="pair-art">${sprite(id)}<span aria-hidden="true">→</span><img src="/art/home-${id === "G1" ? "glimmer" : "mossback"}.webp" alt="" width="100" height="100"></div><p>${traits(id)}<br>→ ${id === "G1" ? "Sparkit" : "Mallow"} home</p></div>`).join("")}</div><div class="clues">${["color", "ears", "spots"].map((x) => `<button data-clue="${x}" class="${solved && x === "color" ? "correct" : !solved && last?.type === "clue" && last.clue === x ? "wrong" : ""}" ${solved ? "disabled" : ""}>${x[0].toUpperCase() + x.slice(1)}${solved && x === "color" ? icon("check") : !solved && last?.type === "clue" && last.clue === x ? icon("close") : ""}</button>`).join("")}</div>`;
+      return `<div class="interaction evidence ${solved ? "revealed" : ""}">${["G1", "M1", "T"].map((id) => `<div class="memory-pair ${id === "T" ? "tricky" : ""}">${id === "T" ? `<span class="wrong-home">${icon("close")} Wrong home</span>` : ""}<div class="pair-art">${sprite(id)}<span aria-hidden="true">→</span><img src="/art/home-${id === "G1" ? "glimmer" : "mossback"}.webp" alt="" width="100" height="100"></div><p>${traits(id)}<br>→ ${id === "G1" ? "Sparkit" : "Mallow"} home</p></div>`).join("")}</div><div class="clues">${["color", "ears"].map((x) => `<button data-clue="${x}" class="${solved && x === "color" ? "correct" : !solved && last?.type === "clue" && last.clue === x ? "wrong" : ""}" ${solved ? "disabled" : ""}>${x[0].toUpperCase() + x.slice(1)}${solved && x === "color" ? icon("check") : !solved && last?.type === "clue" && last.clue === x ? icon("close") : ""}</button>`).join("")}</div>`;
     }
     case 6:
       return `<p id="teach-instructions" class="sr-only">Drag a creature into the scene to the home matching its ears. Or select a creature, then a home, using tap, Enter or Space.</p>` + (solved ? `<div class="rule-visual">color → ears</div>` : `<div class="interaction teaching"><div class="teach-waiting repair-tray" aria-label="New examples waiting for a home">${["R1", "T", "R3"].map((id) => `<div class="waiting-slot" data-waiting="${id}">${card(id, `data-creature="${id}" data-pick="repair" data-value="${id}" aria-pressed="${selected === id}" aria-describedby="teach-instructions"`, selected === id ? "Picked" : "")}</div>`).join("")}</div></div>`);
@@ -1125,10 +1120,10 @@ function restoreFocus(root2, selector, changed = false) {
 }
 document.addEventListener("error", (e) => {
   const i = e.target;
-  const m = i.tagName === "IMG" && !i.dataset.fb && i.src.match(/creatures\/(warm|cool)-(pointy|round)-(\d)\.webp/);
+  const m = i.tagName === "IMG" && !i.dataset.fb && i.src.match(/creatures\/(warm|cool)-(pointy|round)\.webp/);
   if (!m) return;
   i.dataset.fb = "1";
-  const id = Object.keys(creatures).find((k) => creatures[k].color === m[1] && creatures[k].ears === m[2] && creatures[k].spots === +m[3]);
+  const id = Object.keys(creatures).find((k) => creatures[k].color === m[1] && creatures[k].ears === m[2]);
   if (id) i.src = fallbackImage(id);
 }, true);
 const app = document.querySelector("#app");
