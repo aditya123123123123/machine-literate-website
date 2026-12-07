@@ -1003,6 +1003,137 @@ function facilitator(app2) {
   });
   paint();
 }
+const CAP = 72e5;
+function optedOut(search, nav, dnt) {
+  return new URLSearchParams(search).has("nolog") || nav.globalPrivacyControl === true || ["1", "yes"].includes((nav.doNotTrack || "").toLowerCase()) || ["1", "yes"].includes((dnt || "").toLowerCase());
+}
+function removeOldAttemptIds(storage) {
+  try {
+    const keys = [];
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i);
+      if (key?.startsWith("ml-attempt-v1:")) keys.push(key);
+    }
+    for (const key of keys) storage.removeItem(key);
+  } catch {
+  }
+}
+class LessonAnalytics {
+  constructor(o) {
+    this.o = o;
+    this.attempt = o.random();
+    this.step = o.step;
+    this.visible = o.visible;
+    this.since = o.now();
+    this.event(o.step === 1 ? "attempt_start" : "continue");
+    this.event("step_enter");
+    if (o.step === o.stepCount) {
+      this.event("complete");
+      this.completed = true;
+      this.flush();
+    } else this.flush();
+  }
+  o;
+  attempt;
+  seq = 0;
+  step;
+  visible;
+  since;
+  active = 0;
+  completed = false;
+  queue = [];
+  sending = false;
+  checkpoint() {
+    const now = this.o.now();
+    if (this.visible) this.active = Math.min(CAP, this.active + Math.max(0, now - this.since));
+    this.since = now;
+  }
+  event(type) {
+    this.checkpoint();
+    this.queue.push({ v: 2, lesson: this.o.lessonId, build: this.o.build, attempt: this.attempt, seq: ++this.seq, step: this.step, type, active_ms: Math.round(this.active), device: this.o.device });
+    this.queue = this.queue.slice(-100);
+    if (this.queue.length >= 25) this.flush();
+  }
+  action(before, after, action2) {
+    if (this.completed) return;
+    for (const e of outcomeEvents(before, after, action2)) if (e.type === "wrong") this.event("wrong");
+    if (before.step !== after.step) {
+      if (after.step > before.step) this.event("step_done");
+      this.step = after.step;
+      this.event("step_enter");
+      if (this.step === this.o.stepCount) {
+        this.event("complete");
+        this.completed = true;
+        this.flush();
+      }
+    }
+  }
+  hidden() {
+    if (!this.visible) return;
+    this.event("leave");
+    this.visible = false;
+    this.flush(true);
+  }
+  shown() {
+    if (this.visible || this.completed) return;
+    this.since = this.o.now();
+    this.visible = true;
+    this.event("return");
+  }
+  restart() {
+    this.event("restart");
+    this.step = 1;
+    this.completed = false;
+    this.event("step_enter");
+    this.flush();
+  }
+  flush(beacon = false) {
+    this.checkpoint();
+    if (!this.queue.length || this.sending && !beacon) return;
+    const batch = this.queue.slice(0, 25);
+    this.sending = true;
+    try {
+      void this.o.send(batch, beacon).then((ok) => {
+        if (ok) {
+          const sent = new Set(batch.map((e) => e.seq));
+          this.queue = this.queue.filter((e) => !sent.has(e.seq));
+          if (this.queue.length) this.flush(beacon);
+        }
+      }).catch(() => {
+      }).finally(() => {
+        this.sending = false;
+      });
+    } catch {
+      this.sending = false;
+    }
+  }
+}
+function learn(getState, resumed, config) {
+  try {
+    removeOldAttemptIds(localStorage);
+    if (optedOut(location.search, navigator, window.doNotTrack)) return void 0;
+    const recorder = new LessonAnalytics({ ...config, step: getState().step, resumed, visible: !document.hidden, device: innerWidth <= 800 ? "phone" : "desktop", now: () => performance.now(), random: () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join(""), send: async (events, beacon) => {
+      if (optedOut(location.search, navigator, window.doNotTrack)) return false;
+      const body = JSON.stringify({ events });
+      if (beacon && navigator.sendBeacon("/api/learn", new Blob([body], { type: "application/json" }))) return true;
+      return (await fetch("/api/learn", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true, credentials: "omit", referrerPolicy: "no-referrer" })).ok;
+    } });
+    const safe = (fn) => {
+      try {
+        fn();
+      } catch {
+      }
+    };
+    document.addEventListener("visibilitychange", () => safe(() => document.hidden ? recorder.hidden() : recorder.shown()));
+    window.addEventListener("pagehide", () => safe(() => recorder.hidden()));
+    window.addEventListener("pageshow", (e) => {
+      if (e.persisted) safe(() => recorder.shown());
+    });
+    return { action: (before, after, action2) => safe(() => recorder.action(before, after, action2)), restart: () => safe(() => recorder.restart()) };
+  } catch {
+    return void 0;
+  }
+}
 function teachingDrag(root2, place, reduced, onPick) {
   let cancelGesture, suppressClick = false;
   const effects = /* @__PURE__ */ new Set();
@@ -1142,6 +1273,7 @@ function startLesson() {
   let cleanupCelebration = () => {
   }, celebratedStep = 0;
   const tracking = track(() => state);
+  const analytics = learn(() => state, history.length > 0, { lessonId: "how-ai-learns", stepCount: 12, build: "c8ed0e7dc18d" });
   bindOptions(overlay);
   let reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   try {
@@ -1213,6 +1345,7 @@ function startLesson() {
     history.push(action2);
     selected = next.selected || null;
     tracking?.action(state, next, action2);
+    analytics?.action(state, next, action2);
     const running = action2.type === "run" && next.result && !state.result && !state.solved.includes(state.step);
     if (running && !reduced && !world.quiet) {
       busy = true;
@@ -1337,6 +1470,7 @@ function startLesson() {
     }
     if (action2 === "restart") {
       tracking?.restart();
+      analytics?.restart();
       runToken++;
       world.cancel();
       busy = false;

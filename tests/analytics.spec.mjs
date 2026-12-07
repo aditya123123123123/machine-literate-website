@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 
 const scriptPath = '/_vercel/insights/script.js';
 const pages = readdirSync(new URL('../public/', import.meta.url), { recursive: true })
-  .filter(path => path.endsWith('.html') && !path.startsWith('lesson/')).sort();
+  .filter(path => path.endsWith('.html') && !path.startsWith('lesson/') && !path.startsWith('admin/')).sort();
 
 for (const path of pages) {
   test(`Web Analytics loads once on ${path}`, async ({ page, baseURL, context }) => {
@@ -42,4 +42,9 @@ test('local analytics script is a successful no-op, not a production tracker', a
   expect(await response.text()).toBe('// Web Analytics is disabled in local previews.\n');
   const missing = await request.get('/_vercel/insights/not-a-script.js');
   expect(missing.status()).toBe(404);
+});
+
+test('private lesson report does not load marketing analytics', async ({ page }) => {
+  await page.goto('/admin/learn');
+  await expect(page.locator('script[src*="/_vercel/insights/"],script[src$="ga.js"]')).toHaveCount(0);
 });
