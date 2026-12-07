@@ -28,14 +28,14 @@ test('joined redirects home and removed assets 404',async({request,page})=>{
  await page.goto('/joined');await expect(page).toHaveURL(/\/$/);
  for(const path of ['/assets/waitlist.js','/assets/joined.js'])expect((await request.get(path)).status()).toBe(404);
 });
-test('lesson has no analytics, external requests, cookies or local telemetry',async({page,baseURL,context})=>{
- const external=[],analytics=[];page.on('request',r=>{const u=new URL(r.url());if(!['data:','blob:'].includes(u.protocol)&&u.origin!==new URL(baseURL).origin)external.push(r.url());if(/google|insights|ga\.js|analytics/i.test(u.pathname))analytics.push(r.url());});
+test('lesson uses only its anonymous endpoint, with no marketing analytics, cookies or local telemetry',async({page,baseURL,context})=>{
+ const external=[],analytics=[],learn=[];page.on('request',r=>{const u=new URL(r.url());if(!['data:','blob:'].includes(u.protocol)&&u.origin!==new URL(baseURL).origin)external.push(r.url());if(/google|insights|ga\.js|analytics/i.test(u.pathname))analytics.push(r.url());if(u.pathname==='/api/learn')learn.push(r.url());});
  await page.goto('/lesson/');await page.waitForTimeout(1600);await page.reload();await page.waitForTimeout(1200);
- expect(external).toEqual([]);expect(analytics).toEqual([]);expect(await context.cookies()).toEqual([]);
- expect(await page.evaluate(()=>localStorage.getItem('ml-l1-telemetry-v1'))).toBeNull();
+ expect(external).toEqual([]);expect(analytics).toEqual([]);expect(learn.length).toBeGreaterThanOrEqual(2);expect(await context.cookies()).toEqual([]);
+ expect(await page.evaluate(()=>localStorage.getItem('ml-l1-telemetry-v1'))).toBeNull();expect(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('ml-attempt')))).toEqual([]);
  await page.goto('/lesson/?facilitator');await expect(page.locator('body')).toContainText('Logging disabled');
 });
 test('FAQ opens with keyboard and future lessons have no links',async({page})=>{
- await page.goto('/lessons#for-families');const q=page.getByText('What data is collected?',{exact:true});await q.focus();await page.keyboard.press('Enter');await expect(page.locator('details[open]')).toContainText('no analytics or tracking');
+ await page.goto('/lessons#for-families');const q=page.getByText('What data is collected?',{exact:true});await q.focus();await page.keyboard.press('Enter');await expect(page.locator('details[open]')).toContainText('anonymous counts to help us improve it');
  await expect(page.locator('.lesson-card[data-status=soon] a')).toHaveCount(0);
 });

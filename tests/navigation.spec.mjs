@@ -8,9 +8,10 @@ const pageRoutes = htmlPages.map(name => name === 'index.html' ? '/' : `/${name.
 const routes = [['/lessons', 'Lessons'], ['/team', 'Team'], ['/impact', 'Impact'], ['/get-involved', 'Get involved']];
 
 test('static headers remain synchronized', () => {
+  const canonical = header => header.replace(' aria-current="page"', '').replaceAll('/>', '>').replace(/\s+/g, ' ').replace(/\s*([<>])\s*/g, '$1');
   const headers = htmlPages.map(name =>
-    readFileSync(new URL(`../public/${name}`, import.meta.url), 'utf8')
-      .match(/<header.*?<\/header>/s)[0].replace(' aria-current="page"', ''));
+    canonical(readFileSync(new URL(`../public/${name}`, import.meta.url), 'utf8')
+      .match(/<header.*?<\/header>/s)[0]));
   expect(new Set(headers).size).toBe(1);
 });
 

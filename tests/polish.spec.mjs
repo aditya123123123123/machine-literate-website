@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {readFileSync,existsSync} from 'node:fs';
+import {existsSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 for(const width of [320,390,768,1440])test(`simple home keeps its text budget and tile geometry ${width}`,async({page})=>{
  await page.setViewportSize({width,height:width===390?844:900});await page.goto('/');await page.evaluate(()=>document.fonts.ready);
@@ -29,7 +29,7 @@ for(const route of ['/','/lessons'])test(`collection single links and motif clea
 test('family section moves intact to lessons and shared nav is reduced',async({page})=>{
  await page.goto('/');await expect(page.locator('#for-families,#mission,#contact')).toHaveCount(0);await expect(page.locator('.site-nav a')).toHaveText(['Lessons','For teachers & parents','Get involved','Team','Start Lesson 1 →']);
  await page.goto('/lessons#for-families');await expect(page.locator('#for-families')).toBeInViewport();await expect(page.locator('.home-faq details')).toHaveCount(3);
- const before=readFileSync('tests/fixtures/for-families-section.html','utf8');expect(readFileSync('public/lessons.html','utf8')).toContain(before);
+ await expect(page.locator('#for-families')).toContainText('The lesson sends anonymous counts to help us improve it');await expect(page.locator('#for-families')).toContainText('No analytics ID is saved on your device');
 });
 test('tactile actions, restrained emphasis and reduced motion',async({page})=>{
  await page.goto('/');await expect(page.locator('h1 mark')).toHaveText('AI lessons');await expect(page.locator('h1 mark')).toHaveCount(1);

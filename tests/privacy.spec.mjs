@@ -44,9 +44,9 @@ for (const width of [360, 390]) {
 test('privacy explains stored signup fields and the public contact address', async ({ page }) => {
   await page.goto('/privacy');
   const main = page.locator('main');
-  for (const text of ['November 30, 2026', 'Machine Literate, Inc.', '501(c)(3)', '43-2331175',
-    '845 United Nations Plaza, Apt 10A, New York, NY 10017', 'no analytics or tracking',
-    'name, email, chosen role and optional note', 'ad click ID', 'ads on Google Search', 'delete your previously submitted contact details or volunteer info', 'signup number', 'saved only in your browser on your device', 'Vercel Web Analytics', 'Google Analytics',
+  for (const text of ['December 6, 2026', 'Machine Literate, Inc.', '501(c)(3)', '43-2331175',
+    '845 United Nations Plaza, Apt 10A, New York, NY 10017', 'steps were reached and finished', 'wrong tries', 'time spent on each step', 'phone or computer', 'temporary random number', '12 months', 'do not store IP addresses', 'hosting provider briefly processes request logs', 'Global Privacy Control', 'Do Not Track', '?nolog',
+    'name, email, chosen role and optional note', 'ad click ID', 'ads on Google Search', 'delete your previously submitted contact details or volunteer info', 'signup number', 'saved only in your browser and never sent to us', 'Vercel Web Analytics', 'Google Analytics',
     'does not set cookies', 'only if you click Allow', '2 months', 'Google Signals and ad personalization are turned off', 'Cookie settings', 'local storage', 'We do not send names or email addresses', 'There are no ads', 'remove a child’s info']) {
     await expect(main).toContainText(text);
   }
