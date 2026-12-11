@@ -1,0 +1,170 @@
+import {test, expect} from '@playwright/test';
+import {readFile, mkdir} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+import {liveSnapshot, emptyLesson} from './fixtures/learn-stats.mjs';
+const require = createRequire(import.meta.url);
+const axeSource = await readFile(require.resolve('axe-core/axe.min.js'), 'utf8');
+const fixtureToken = 'admin-dashboard-fixture-only';
+async function signIn(page, payload = liveSnapshot) {
+  await page.route('**/api/learn-stats', route => route.fulfill({json: payload}));
+  await page.goto('/admin/learn');
+  await page.getByLabel('Report token').fill(fixtureToken);
+  await page.getByRole('button', {name: 'Load reports'}).click();
+  await expect(page.getByRole('button', {name: 'Refresh'})).toBeVisible();
+}
+async function accessibility(page) {
+  await page.evaluate(axeSource);
+  const violations = await page.evaluate(async () => (await axe.run()).violations.filter(item => ['serious', 'critical'].includes(item.impact)));
+  expect(violations).toEqual([]);
+}
+const metric = (page, name) => page.locator('.metric').filter({has: page.getByText(name, {exact: true})}).locator('.metric-value');
+
+for (const viewport of [{width: 1280, height: 900}, {width: 390, height: 844}]) {
+  test(`snapshot dashboard is accurate, accessible and fits ${viewport.width}px`, async ({page, context}, testInfo) => {
+    await page.setViewportSize(viewport);
+    const requests = [], errors = [];
+    page.on('request', request => requests.push(request.url()));
+    page.on('pageerror', error => errors.push(error.message));
+    await signIn(page);
+    await expect(page.getByRole('heading', {name: 'Lesson analytics'})).toBeVisible();
+    await expect(page.locator('#lesson-name')).toHaveText('Lesson 1 · How AI Learns');
+    await expect(metric(page, 'Started')).toHaveText('16');
+    await expect(metric(page, 'Finished')).toHaveText('2');
+    await expect(metric(page, 'Finish rate')).toHaveText('12.5%');
+    await expect(metric(page, 'Median time to finish')).toHaveText('4:39');
+    await expect(metric(page, 'Came back')).toHaveText('2');
+    await expect(page.getByText('Middle 50%: 4:38–4:40')).toBeVisible();
+    const table = page.getByRole('table', {name: 'Step funnel'});
+    await expect(table.getByRole('row')).toHaveCount(13);
+    await expect(table.getByRole('row').filter({has: page.getByRole('rowheader', {name: 'Step 1', exact: true})})).toContainText('10 stopped');
+    await expect(page.locator('.biggest-leak')).toHaveCount(1);
+    await expect(page.locator('#insights')).toContainText('10 of 16 runs (63%) stopped at step 1.');
+    await expect(page.locator('#insights')).toContainText('Step 2 (4 wrong answers).');
+    await expect(page.locator('#insights')).toContainText('Step 10 (56s avg).');
+    await expect(page.locator('#insights')).toContainText('71% desktop.');
+    await expect(page.locator('#daily-chart [data-day]')).toHaveCount(4);
+    const day = page.locator('[data-day="2026-12-08"]');
+    await expect(day).toHaveAttribute('aria-label', '2026-12-08: 7 started, 1 finished');
+    await day.focus();
+    await expect(day.locator('.day-tip')).toHaveCSS('visibility', 'visible');
+    await page.locator('#dashboard-heading').focus();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(requests.every(url => new URL(url).origin === new URL(page.url()).origin)).toBe(true);
+    expect(requests.some(url => /google|_vercel|insights\/script/.test(url))).toBe(false);
+    expect(requests.some(url => url.includes(fixtureToken))).toBe(false);
+    expect(await context.cookies()).toEqual([]);
+    await accessibility(page);
+    expect(errors).toEqual([]);
+    if (process.env.ADMIN_SCREENSHOTS && testInfo.project.name === 'chromium') {
+      await mkdir(process.env.ADMIN_SCREENSHOTS, {recursive: true});
+      await page.screenshot({path: `${process.env.ADMIN_SCREENSHOTS}/${viewport.width === 1280 ? 'desktop' : 'mobile'}.png`, fullPage: true});
+    }
+  });
+}
+
+test('login, refresh, reload and forgetting preserve the token boundary', async ({page}, testInfo) => {
+  await page.setViewportSize({width: 1280, height: 900});
+  const requests = [];
+  await page.route('**/api/learn-stats', route => {
+    requests.push(route.request());
+    return route.fulfill({json: liveSnapshot});
+  });
+  await page.goto('/admin/learn');
+  await accessibility(page);
+  if (process.env.ADMIN_SCREENSHOTS && testInfo.project.name === 'chromium') {
+    await mkdir(process.env.ADMIN_SCREENSHOTS, {recursive: true});
+    await page.screenshot({path: `${process.env.ADMIN_SCREENSHOTS}/login.png`, fullPage: true});
+  }
+  await page.getByLabel('Report token').fill(fixtureToken);
+  await page.getByRole('button', {name: 'Load reports'}).click();
+  await expect(page.locator('#updated')).toContainText('Updated');
+  await page.getByRole('button', {name: 'Refresh'}).click();
+  await expect.poll(() => requests.length).toBe(2);
+  await expect(page.getByRole('status')).toHaveText('Reports loaded.');
+  for (const request of requests) {
+    expect(request.method()).toBe('GET');
+    expect(request.headers().authorization).toBe(`Bearer ${fixtureToken}`);
+    expect(request.headers().referer).toBeUndefined();
+    expect(request.headers().cookie).toBeUndefined();
+    expect(new URL(request.url()).search).toBe('');
+  }
+  await page.reload();
+  await expect(page.getByLabel('Report token')).toHaveValue(fixtureToken);
+  expect(requests).toHaveLength(2); // Reload does not silently send stored credentials.
+  await page.getByRole('button', {name: 'Load reports'}).click();
+  await expect(page.locator('#reports')).toBeVisible();
+  await page.getByRole('button', {name: 'Forget token'}).click();
+  await expect(page.locator('#reports')).toBeHidden();
+  await expect(page.getByLabel('Report token')).toHaveValue('');
+  expect(await page.evaluate(() => sessionStorage.getItem('ml-report-token'))).toBeNull();
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(fixtureToken);
+});
+
+test('multiple lessons, missing UTC days and untrusted names render safely', async ({page}) => {
+  const data = structuredClone(liveSnapshot);
+  const other = '<img src=x onerror=alert(1)>';
+  data.lessons[other] = {...structuredClone(emptyLesson), daily: [{day: '2026-03-07', starts: 1, completions: 0}, {day: '2026-03-09', starts: 2, completions: 1}], steps: [{step: 3, loads: 0, wrong: 0, avg_visible_seconds: null}]};
+  await signIn(page, data);
+  await page.getByLabel('Lesson', {exact: true}).selectOption(other);
+  await expect(page.locator('#lesson-name')).toContainText('<Img');
+  await expect(page.locator('#lesson-name img')).toHaveCount(0);
+  await expect(page.locator('#daily-chart [data-day]')).toHaveCount(3);
+  await expect(page.locator('[data-day="2026-03-08"]')).toHaveAttribute('aria-label', '2026-03-08: 0 started, 0 finished');
+  await expect(page.getByRole('table').getByRole('row')).toHaveCount(4);
+  await expect(metric(page, 'Finish rate')).toHaveText('—');
+});
+
+for (const lessons of [{'how-ai-learns': emptyLesson}, {}]) test(`empty report handles ${Object.keys(lessons).length} lessons without bogus numbers`, async ({page}) => {
+  await signIn(page, {dryRun: true, lessons});
+  await expect(page.getByRole('status')).toContainText('dry-run');
+  await expect(page.getByText('No daily activity yet.')).toBeVisible();
+  await expect(page.getByText('No device activity yet.')).toBeVisible();
+  await expect(page.locator('#insights')).toBeHidden();
+  await expect(page.locator('#reports')).not.toContainText(/NaN|Infinity|undefined/);
+  await expect(metric(page, 'Median time to finish')).toHaveText('—');
+  await accessibility(page);
+});
+
+test('authentication and refresh failures are recoverable without exposing server text', async ({page}) => {
+  let response = {status: 401, body: 'sensitive server detail'};
+  await page.route('**/api/learn-stats', route => route.fulfill(response));
+  await page.goto('/admin/learn');
+  await page.getByLabel('Report token').fill(fixtureToken);
+  await page.getByRole('button', {name: 'Load reports'}).click();
+  await expect(page.getByRole('status')).toContainText('Token not accepted');
+  expect(await page.evaluate(() => sessionStorage.getItem('ml-report-token'))).toBeNull();
+  response = {json: liveSnapshot};
+  await page.getByRole('button', {name: 'Load reports'}).click();
+  await expect(page.locator('#reports')).toBeVisible();
+  response = {status: 500, body: 'sensitive server detail'};
+  await page.getByRole('button', {name: 'Refresh'}).click();
+  await expect(page.getByRole('status')).toContainText('Showing the last loaded report.');
+  await expect(page.getByRole('status')).not.toContainText('sensitive');
+  await expect(metric(page, 'Started')).toHaveText('16');
+  response = {json: liveSnapshot};
+  await page.getByRole('button', {name: 'Refresh'}).click();
+  await expect(page.getByRole('status')).toHaveText('Reports loaded.');
+});
+
+test('forgetting during an in-flight request cannot restore the report or token', async ({page}) => {
+  let release;
+  await page.route('**/api/learn-stats', async route => { await new Promise(resolve => {release = resolve;}); await route.fulfill({json: liveSnapshot}); });
+  await page.goto('/admin/learn');
+  await page.getByLabel('Report token').fill(fixtureToken);
+  await page.getByRole('button', {name: 'Load reports'}).click();
+  await expect.poll(() => !!release).toBe(true);
+  await page.getByRole('button', {name: 'Forget token'}).click();
+  release();
+  await expect(page.getByRole('status')).toHaveText('Token forgotten.');
+  await expect(page.locator('#reports')).toBeHidden();
+  expect(await page.evaluate(() => sessionStorage.getItem('ml-report-token'))).toBeNull();
+});
+
+test('blocked session storage still allows reports without falling back to local storage', async ({page}) => {
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {throw new DOMException('Blocked', 'SecurityError');};
+  });
+  await signIn(page);
+  await expect(page.getByRole('status')).toContainText('Tab storage is unavailable');
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+});

@@ -1,7 +1,59 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Lesson reports · Machine Literate</title><style>body{font:16px/1.5 system-ui;margin:32px auto;padding:0 20px;max-width:1000px;color:#222;background:#faf9f6}h1{font-size:30px}h2{margin-top:40px}input,button{font:inherit;padding:10px;border:1px solid #888;border-radius:4px}input{max-width:100%;box-sizing:border-box}button{cursor:pointer;background:#fff}table{border-collapse:collapse;width:100%;background:#fff;margin:16px 0}th,td{padding:10px;text-align:left;border-bottom:1px solid #ddd}caption{text-align:left;font-weight:650;margin:16px 0 8px}.scroll{overflow:auto}#status{min-height:24px}small{color:#555}</style></head><body><main><h1>Lesson reports</h1><p>These are lesson runs, not unique children. Private aggregate reports never show a learner-level record.</p><form id="login"><label for="token">Report token</label> <input id="token" type="password" autocomplete="off" required> <button>Load reports</button> <button type="button" id="forget">Forget token</button></form><p id="status" role="status"></p><div id="reports"></div><small>Completion rate is approximate: completions divided by fresh starts, clamped at 100%. Times count visible time, including time reading or idle, not time away. Drop-offs are incomplete lesson runs inactive for more than 90 minutes. Records expire after 12 months.</small></main><script>
-const token=document.querySelector('#token'),status=document.querySelector('#status'),reports=document.querySelector('#reports');try{token.value=sessionStorage.getItem('ml-report-token')||'';}catch{}
-function table(title,headers,rows){const wrap=document.createElement('div');wrap.className='scroll';const t=document.createElement('table'),caption=t.createCaption();caption.textContent=title;const head=t.createTHead().insertRow();for(const h of headers){const th=document.createElement('th');th.scope='col';th.textContent=h;head.append(th);}const body=t.createTBody();for(const row of rows){const tr=body.insertRow();for(const value of row)tr.insertCell().textContent=value==null?'—':String(value);}wrap.append(t);reports.append(wrap);}
-const percent=n=>(100*n).toFixed(1)+'%',seconds=n=>n==null?'—':n.toFixed(1)+' s';
-document.querySelector('#forget').onclick=()=>{try{sessionStorage.removeItem('ml-report-token');}catch{}token.value='';reports.replaceChildren();status.textContent='Token forgotten.';};
-document.querySelector('#login').onsubmit=async event=>{event.preventDefault();reports.replaceChildren();status.textContent='Loading…';try{const response=await fetch('/api/learn-stats',{headers:{Authorization:'Bearer '+token.value},cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});if(!response.ok)throw Error(response.status===401?'Token not accepted.':'Reports unavailable. Try again later.');const data=await response.json();try{sessionStorage.setItem('ml-report-token',token.value);}catch{}status.textContent=data.dryRun?'Preview / local dry-run. No lesson records are stored here.':'Reports loaded.';for(const [lesson,s] of Object.entries(data.lessons)){const heading=document.createElement('h2');heading.textContent=lesson;reports.append(heading);table('Summary',['Metric','Value'],[['Fresh starts',s.fresh_starts],['Continued sessions',s.continued_sessions],['Completions',s.completions],['Approximate completion rate',percent(s.completion_rate)],['Median completion',seconds(s.completion_seconds.median)],['25th percentile',seconds(s.completion_seconds.p25)],['75th percentile',seconds(s.completion_seconds.p75)],['Phone lesson runs',s.device.phone],['Desktop lesson runs',s.device.desktop]]);table('Steps',['Step','Lesson runs','Average visible time','Wrong tries','Drop-offs'],s.steps.map(row=>[row.step,row.loads,seconds(row.avg_visible_seconds),row.wrong,s.drop_off[row.step]]));table('Daily (UTC)',['Day','Fresh starts','Completions'],s.daily.map(row=>[row.day,row.starts,row.completions]));}}catch(error){status.textContent=error.message;}};
-</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Lesson analytics · Machine Literate</title>
+  <link rel="stylesheet" href="/admin/learn.css">
+  <script src="/admin/learn.js" defer></script>
+</head>
+<body>
+  <main>
+    <section id="login-panel" aria-labelledby="login-heading">
+      <p class="eyebrow">Machine Literate / Private reports</p>
+      <h1 id="login-heading">Lesson analytics</h1>
+      <p class="intro">Private, anonymous lesson counts.<br>Token stays in this tab only.</p>
+      <form id="login">
+        <label for="token">Report token</label>
+        <input id="token" name="token" type="password" autocomplete="off" spellcheck="false" required>
+        <button class="primary" type="submit">Load reports <span aria-hidden="true">→</span></button>
+        <button type="button" data-forget>Forget token</button>
+      </form>
+    </section>
+
+    <div id="dashboard" hidden>
+      <header class="dashboard-header">
+        <div><p class="eyebrow">Machine Literate / Private reports</p><h1 id="dashboard-heading" tabindex="-1">Lesson analytics</h1><p id="lesson-name" class="subtitle"></p></div>
+        <div class="header-actions"><p id="updated"></p><div><button type="button" id="refresh">Refresh</button><button type="button" data-forget>Forget token</button></div></div>
+      </header>
+      <div id="lesson-choice" hidden><label for="lesson-picker">Lesson</label><select id="lesson-picker"></select></div>
+    </div>
+
+    <p id="status" role="status" aria-live="polite" aria-atomic="true"></p>
+    <div id="reports" hidden>
+      <p class="scope-note">Lesson runs, not unique learners. All available data.</p>
+      <dl id="metrics" class="metrics"></dl>
+      <section class="panel" aria-labelledby="daily-heading">
+        <div class="section-heading"><div><h2 id="daily-heading">Daily activity</h2><p>Fresh starts and finishes over time.</p></div><span class="small">Days in UTC</span></div>
+        <div class="legend"><span><i class="starts-key"></i>Started</span><span><i class="finishes-key"></i>Finished</span></div>
+        <div id="daily-chart"></div>
+      </section>
+      <section class="panel funnel-panel" aria-labelledby="funnel-heading">
+        <div class="section-heading"><div><h2 id="funnel-heading">Where learners stop</h2><p>Runs reaching each step, compared with fresh starts.</p></div><span class="small">Step-by-step</span></div>
+        <p id="funnel-empty" class="empty" hidden>No step activity yet. The funnel will fill as lessons are used.</p>
+        <div id="step-table"></div>
+        <p class="panel-note">Stopped = incomplete runs inactive for over 90 minutes. Time = average visible time, including reading or idle time.</p>
+      </section>
+      <section aria-labelledby="insights-heading" class="insights-section"><h2 id="insights-heading">At a glance</h2><ul id="insights" class="insights"></ul></section>
+      <div class="breakdowns">
+        <section class="panel" aria-labelledby="devices-heading"><div class="section-heading"><div><h2 id="devices-heading">Devices</h2><p>Share of recorded lesson runs.</p></div></div><div id="devices"></div></section>
+        <aside class="panel reading-note" aria-labelledby="reading-heading"><h2 id="reading-heading">Reading these numbers</h2><p>Finish rate is approximate: finishes divided by fresh starts, capped at 100%. Continued sessions are separate runs, so step counts can exceed fresh starts.</p><p>Time to finish counts visible time only. The middle 50% range runs from the 25th to the 75th percentile.</p></aside>
+      </div>
+      <footer>Anonymous by design: no names, no IPs, no cookies. Internal testing can be excluded with <code>/lesson/?nolog</code>. Data kept 12 months.</footer>
+    </div>
+  </main>
+</body>
+</html>

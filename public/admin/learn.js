@@ -1,0 +1,206 @@
+const $ = selector => document.querySelector(selector);
+const token = $('#token');
+const status = $('#status');
+const reports = $('#reports');
+const picker = $('#lesson-picker');
+let report = null;
+let controller = null;
+let generation = 0;
+let chartDays = [];
+const number = value => Number.isFinite(value) && value >= 0 ? value : 0;
+const count = value => number(value).toLocaleString('en-US');
+const percent = (value, total) => total > 0 ? `${Math.round(number(value) / total * 100)}%` : '—';
+const duration = value => {
+  if (value == null || !Number.isFinite(value) || value < 0) return '—';
+  const seconds = Math.round(value);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+};
+const seconds = value => value == null || !Number.isFinite(value) ? '—' : `${Math.round(number(value))}s`;
+const lessonName = key => key === 'how-ai-learns' ? 'Lesson 1 · How AI Learns' : key.replace(/[-_]/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase());
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text != null) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+function svgElement(tag, attributes = {}, text) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+  if (text != null) node.textContent = text;
+  return node;
+}
+function meter(value, total) {
+  const svg = svgElement('svg', {viewBox: '0 0 100 8', preserveAspectRatio: 'none', 'aria-hidden': 'true', class: 'funnel-meter'});
+  svg.append(svgElement('rect', {width: 100, height: 8, rx: 4, class: 'funnel-track'}), svgElement('rect', {width: total > 0 ? Math.min(100, number(value) / total * 100) : 0, height: 8, rx: 4, class: 'funnel-fill'}));
+  return svg;
+}
+function setStatus(message, kind = '') { status.textContent = message; status.className = kind; }
+function setBusy(busy) {
+  $('#login button[type="submit"]').disabled = busy;
+  $('#refresh').disabled = busy;
+  reports.setAttribute('aria-busy', String(busy));
+}
+try { token.value = sessionStorage.getItem('ml-report-token') || ''; } catch { /* Storage may be disabled. */ }
+
+function dailyRows(rows) {
+  const byDay = new Map();
+  for (const row of rows || []) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(row.day)) continue;
+    const time = Date.parse(`${row.day}T00:00:00Z`);
+    if (!Number.isFinite(time) || new Date(time).toISOString().slice(0, 10) !== row.day) continue;
+    byDay.set(row.day, {day: row.day, starts: number(row.starts), completions: number(row.completions)});
+  }
+  const keys = [...byDay.keys()].sort();
+  if (!keys.length) return [];
+  const days = [];
+  for (let time = Date.parse(keys[0]); time <= Date.parse(keys.at(-1)); time += 86400000) {
+    const day = new Date(time).toISOString().slice(0, 10);
+    days.push(byDay.get(day) || {day, starts: 0, completions: 0});
+  }
+  return days;
+}
+function drawChart() {
+  const container = $('#daily-chart');
+  container.replaceChildren();
+  if (!chartDays.length) { container.append(element('p', 'No daily activity yet.', 'empty')); return; }
+  const width = Math.max(280, container.clientWidth);
+  const height = 200, left = 28, right = 8, top = 28, bottom = 170;
+  const plotWidth = width - left - right;
+  const max = Math.max(1, ...chartDays.flatMap(day => [day.starts, day.completions]));
+  const svg = svgElement('svg', {viewBox: `0 0 ${width} ${height}`, role: 'group', 'aria-label': 'Daily activity: started and finished runs. Days in UTC.'});
+  for (const value of [...new Set([0, Math.ceil(max / 2), max])]) {
+    const y = bottom - value / max * (bottom - top);
+    svg.append(svgElement('line', {x1: left, x2: width - right, y1: y, y2: y, class: 'chart-grid'}), svgElement('text', {x: left - 8, y: y + 4, 'text-anchor': 'end', class: 'chart-label'}, value));
+  }
+  const slot = plotWidth / chartDays.length;
+  const barWidth = Math.min(34, slot * .27);
+  const labelEvery = Math.max(1, Math.ceil(chartDays.length / Math.max(2, Math.floor(plotWidth / 80))));
+  chartDays.forEach((day, index) => {
+    const x = left + slot * (index + .5);
+    const label = `${day.day}: ${count(day.starts)} started, ${count(day.completions)} finished`;
+    const group = svgElement('g', {class: 'day', tabindex: 0, role: 'img', 'aria-label': label, 'data-day': day.day});
+    group.append(svgElement('title', {}, label), svgElement('rect', {x: x - slot / 2, y: top, width: slot, height: bottom - top, class: 'chart-hit'}));
+    for (const [value, offset, name] of [[day.starts, -barWidth - 1, 'chart-start'], [day.completions, 1, 'chart-finish']]) {
+      const barHeight = value / max * (bottom - top);
+      group.append(svgElement('rect', {x: x + offset, y: bottom - barHeight, width: barWidth, height: barHeight, rx: Math.min(3, barWidth / 2), class: name}));
+    }
+    const tip = svgElement('text', {x: Math.max(110, Math.min(width - 110, x)), y: 15, 'text-anchor': 'middle', class: 'day-tip chart-tip'}, `${day.day.slice(5)} · ${day.starts} started / ${day.completions} finished`);
+    group.append(tip);
+    svg.append(group);
+    if (index % labelEvery === 0) svg.append(svgElement('text', {x, y: 194, 'text-anchor': 'middle', class: 'chart-label'}, new Date(`${day.day}T00:00:00Z`).toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'})));
+  });
+  container.append(svg);
+}
+
+function renderLesson() {
+  const key = picker.value;
+  const s = report.lessons[key] || {};
+  $('#lesson-name').textContent = key ? lessonName(key) : 'No lessons reported yet';
+  const starts = number(s.fresh_starts), finishes = number(s.completions), times = s.completion_seconds || {};
+  const metrics = [
+    ['Started', count(starts), 'Fresh lesson runs.'],
+    ['Finished', count(finishes), 'Runs that reached the end.'],
+    ['Finish rate', starts ? `${(Math.min(finishes, starts) / starts * 100).toLocaleString('en-US', {maximumFractionDigits: 1})}%` : '—', 'Finishes ÷ fresh starts.'],
+    ['Median time to finish', duration(times.median), times.p25 != null && times.p75 != null ? `Middle 50%: ${duration(times.p25)}–${duration(times.p75)}` : 'No finishes timed yet.'],
+    ['Came back', count(s.continued_sessions), 'Continued lesson runs.'],
+  ];
+  $('#metrics').replaceChildren(...metrics.map(([label, value, caption]) => {
+    const item = element('div', null, 'metric');
+    item.append(element('dt', label), element('dd', value, 'metric-value'), element('dd', caption, 'metric-caption'));
+    return item;
+  }));
+  chartDays = dailyRows(s.daily);
+  drawChart();
+  const sourceSteps = (s.steps || []).filter(row => Number.isInteger(row.step) && row.step > 0);
+  const lastStep = Math.max(key === 'how-ai-learns' ? 12 : 0, ...sourceSteps.map(row => row.step), ...Object.keys(s.drop_off || {}).map(Number).filter(Number.isInteger));
+  const steps = Array.from({length: lastStep}, (_, index) => {
+    const row = sourceSteps.find(item => item.step === index + 1) || {};
+    return {...row, step: index + 1, loads: number(row.loads), wrong: number(row.wrong), stopped: number(s.drop_off?.[index + 1])};
+  });
+  const maxDrop = Math.max(0, ...steps.map(row => row.stopped));
+  const barTotal = Math.max(starts, ...steps.map(row => row.loads));
+  const table = element('table');
+  table.setAttribute('aria-label', 'Step funnel');
+  const caption = table.createCaption();
+  caption.textContent = 'Runs reaching each step, share of fresh starts, stopped runs, average visible time and wrong answers.';
+  caption.className = 'sr-only';
+  const header = table.createTHead().insertRow();
+  for (const title of ['Step', 'Reached', '% of starts', 'Stopped', 'Avg time', 'Wrong answers']) {
+    const th = element('th', title); th.scope = 'col'; header.append(th);
+  }
+  const body = table.createTBody();
+  steps.forEach(row => {
+    const tr = body.insertRow();
+    const th = element('th', `Step ${row.step}`); th.scope = 'row'; tr.append(th);
+    const reached = element('td', null, 'reached'), content = element('div', null, 'reach-content');
+    content.append(meter(row.loads, barTotal), element('span', count(row.loads), 'reach-count')); reached.append(content);
+    const stopped = element('td', null, `stopped${row.stopped && row.stopped === maxDrop ? ' biggest-leak' : ''}`);
+    stopped.append(element('span', `${count(row.stopped)} stopped`, 'stop-count'));
+    tr.append(reached, element('td', percent(row.loads, starts), 'share'), stopped, element('td', seconds(row.avg_visible_seconds), 'time'), element('td', count(row.wrong), 'wrong'));
+  });
+  $('#step-table').replaceChildren(table);
+  $('#funnel-empty').hidden = steps.some(row => row.loads > 0);
+  const insights = [];
+  if (maxDrop > 0) {
+    const step = steps.find(row => row.stopped === maxDrop);
+    insights.push(['Biggest drop', `${count(step.stopped)}${starts ? ` of ${count(starts)} runs (${percent(step.stopped, starts)})` : ' runs'} stopped at step ${step.step}.`]);
+  }
+  const hardest = steps.reduce((best, row) => row.wrong > (best?.wrong || 0) ? row : best, null);
+  if (hardest) insights.push(['Hardest step', `Step ${hardest.step} (${count(hardest.wrong)} wrong ${hardest.wrong === 1 ? 'answer' : 'answers'}).`]);
+  const slowest = steps.filter(row => row.loads > 0 && Number.isFinite(row.avg_visible_seconds)).sort((a, b) => b.avg_visible_seconds - a.avg_visible_seconds)[0];
+  if (slowest) insights.push(['Slowest step', `Step ${slowest.step} (${seconds(slowest.avg_visible_seconds)} avg).`]);
+  const devices = s.device || {}, deviceTotal = number(devices.desktop) + number(devices.phone);
+  if (deviceTotal) insights.push(['Device mix', `${percent(devices.desktop, deviceTotal)} desktop.`]);
+  $('#insights').replaceChildren(...insights.map(([heading, text]) => {
+    const li = element('li'); li.append(element('strong', heading), document.createTextNode(text)); return li;
+  }));
+  $('.insights-section').hidden = !insights.length;
+  $('#devices').replaceChildren();
+  if (!deviceTotal) $('#devices').append(element('p', 'No device activity yet.', 'empty'));
+  else for (const [key, label] of [['desktop', 'Desktop'], ['phone', 'Phone']]) {
+    const device = element('div', null, 'device'), heading = element('div', null, 'device-label');
+    heading.append(element('span', label), element('span', `${count(devices[key])} runs · ${percent(devices[key], deviceTotal)}`));
+    device.append(heading, meter(devices[key], deviceTotal)); $('#devices').append(device);
+  }
+}
+async function loadReports() {
+  const requestGeneration = ++generation;
+  controller?.abort();
+  controller = new AbortController();
+  const submittedToken = token.value;
+  setBusy(true); setStatus('Loading reports…');
+  try {
+    const response = await fetch('/api/learn-stats', {headers: {Authorization: 'Bearer ' + submittedToken}, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: controller.signal});
+    if (!response.ok) throw new Error(response.status === 401 ? 'Token not accepted. Check it and try again.' : 'Reports unavailable. Try again later.');
+    const data = await response.json();
+    if (!data || typeof data.lessons !== 'object' || data.lessons === null || Array.isArray(data.lessons)) throw new Error('Reports unavailable. Try again later.');
+    if (requestGeneration !== generation) return;
+    let saved = true;
+    try { sessionStorage.setItem('ml-report-token', submittedToken); } catch { saved = false; }
+    report = data;
+    const selected = picker.value;
+    picker.replaceChildren(...Object.keys(data.lessons).map(key => { const option = element('option', lessonName(key)); option.value = key; return option; }));
+    if (Object.hasOwn(data.lessons, selected)) picker.value = selected;
+    $('#lesson-choice').hidden = picker.options.length < 2;
+    $('#login-panel').hidden = true; $('#dashboard').hidden = false; reports.hidden = false;
+    document.body.classList.add('loaded');
+    renderLesson();
+    $('#updated').textContent = `Updated ${new Date().toLocaleTimeString([], {hour: 'numeric', minute: '2-digit', second: '2-digit'})}`;
+    const notice = data.dryRun ? 'Preview / local dry-run. No lesson records are stored here.' : 'Reports loaded.';
+    setStatus(notice + (saved ? '' : ' Tab storage is unavailable; the token will be forgotten on reload.'), data.dryRun || !saved ? 'warning' : '');
+    $('#dashboard-heading').focus();
+  } catch (error) {
+    if (requestGeneration === generation && error.name !== 'AbortError') setStatus((error.message.startsWith('Token not accepted') ? error.message : 'Reports unavailable. Try again later.') + (report ? ' Showing the last loaded report.' : ''), 'error');
+  } finally { if (requestGeneration === generation) setBusy(false); }
+}
+$('#login').addEventListener('submit', event => { event.preventDefault(); void loadReports(); });
+$('#refresh').addEventListener('click', () => void loadReports());
+picker.addEventListener('change', renderLesson);
+for (const button of document.querySelectorAll('[data-forget]')) button.addEventListener('click', () => {
+  generation++; controller?.abort(); controller = null; report = null; chartDays = [];
+  try { sessionStorage.removeItem('ml-report-token'); } catch { /* No persisted token. */ }
+  token.value = ''; $('#metrics').replaceChildren(); $('#step-table').replaceChildren(); $('#daily-chart').replaceChildren(); $('#insights').replaceChildren(); $('#devices').replaceChildren(); picker.replaceChildren();
+  reports.hidden = true; $('#dashboard').hidden = true; $('#login-panel').hidden = false; document.body.classList.remove('loaded');
+  setBusy(false); setStatus('Token forgotten.'); token.focus();
+});
+new ResizeObserver(() => { if (!reports.hidden) drawChart(); }).observe($('#daily-chart'));
