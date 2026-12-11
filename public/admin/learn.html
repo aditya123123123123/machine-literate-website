@@ -34,23 +34,23 @@
 
     <p id="status" role="status" aria-live="polite" aria-atomic="true"></p>
     <div id="reports" hidden>
-      <p class="scope-note">Lesson runs, not unique learners. All available data.</p>
+      <p class="scope-note"><span id="sample-note" class="sample-note"></span>Lesson runs, not unique learners. All available data.</p>
       <dl id="metrics" class="metrics"></dl>
+      <section aria-labelledby="insights-heading" class="panel insights-section"><h2 id="insights-heading">At a glance</h2><ul id="insights" class="insights"></ul></section>
       <section class="panel" aria-labelledby="daily-heading">
         <div class="section-heading"><div><h2 id="daily-heading">Daily activity</h2><p>Fresh starts and finishes over time.</p></div><span class="small">Days in UTC</span></div>
         <div class="legend"><span><i class="starts-key"></i>Started</span><span><i class="finishes-key"></i>Finished</span></div>
         <div id="daily-chart"></div>
       </section>
       <section class="panel funnel-panel" aria-labelledby="funnel-heading">
-        <div class="section-heading"><div><h2 id="funnel-heading">Where learners stop</h2><p>Runs reaching each step, compared with fresh starts.</p></div><span class="small">Step-by-step</span></div>
+        <div class="section-heading"><div><h2 id="funnel-heading">Where learners stop</h2><p>Step counts include runs that resumed later, so a step can show more runs than the one before it.</p></div></div>
         <p id="funnel-empty" class="empty" hidden>No step activity yet. The funnel will fill as lessons are used.</p>
         <div id="step-table"></div>
         <p class="panel-note">Stopped = incomplete runs inactive for over 90 minutes. Time = average visible time, including reading or idle time.</p>
       </section>
-      <section aria-labelledby="insights-heading" class="insights-section"><h2 id="insights-heading">At a glance</h2><ul id="insights" class="insights"></ul></section>
       <div class="breakdowns">
-        <section class="panel" aria-labelledby="devices-heading"><div class="section-heading"><div><h2 id="devices-heading">Devices</h2><p>Share of recorded lesson runs.</p></div></div><div id="devices"></div></section>
-        <aside class="panel reading-note" aria-labelledby="reading-heading"><h2 id="reading-heading">Reading these numbers</h2><p>Finish rate is approximate: finishes divided by fresh starts, capped at 100%. Continued sessions are separate runs, so step counts can exceed fresh starts.</p><p>Time to finish counts visible time only. The middle 50% range runs from the 25th to the 75th percentile.</p></aside>
+        <section class="panel" aria-labelledby="devices-heading"><div class="section-heading"><div><h2 id="devices-heading">Devices</h2><p>Counts every run, including resumed ones.</p></div></div><div id="devices"></div></section>
+        <aside class="panel reading-note" aria-labelledby="reading-heading"><h2 id="reading-heading">Reading these numbers</h2><p>Finish rate is approximate: finishes divided by fresh starts, capped at 100%. Continued sessions are separate runs, so step counts can exceed fresh starts.</p><p>Time counts only while the lesson tab is visible. Once there are 5 or more finishes, the finish-time card also shows the middle 50% range.</p><p>Devices and step counts include resumed runs, so their totals can differ slightly from fresh starts.</p></aside>
       </div>
       <footer>Anonymous by design: no names, no IPs, no cookies. Internal testing can be excluded with <code>/lesson/?nolog</code>. Data kept 12 months.</footer>
     </div>

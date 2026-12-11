@@ -34,7 +34,12 @@ function meter(value, total) {
   svg.append(svgElement('rect', {width: 100, height: 8, rx: 4, class: 'funnel-track'}), svgElement('rect', {width: total > 0 ? Math.min(100, number(value) / total * 100) : 0, height: 8, rx: 4, class: 'funnel-fill'}));
   return svg;
 }
-function setStatus(message, kind = '') { status.textContent = message; status.className = kind; }
+let statusTimer;
+function setStatus(message, kind = '') {
+  clearTimeout(statusTimer);
+  status.textContent = message; status.className = kind;
+  if (kind === 'success') statusTimer = setTimeout(() => { status.className = 'sr-only'; }, 3000);
+}
 function setBusy(busy) {
   $('#login button[type="submit"]').disabled = busy;
   $('#refresh').disabled = busy;
@@ -64,17 +69,22 @@ function drawChart() {
   container.replaceChildren();
   if (!chartDays.length) { container.append(element('p', 'No daily activity yet.', 'empty')); return; }
   const width = Math.max(280, container.clientWidth);
-  const height = 200, left = 28, right = 8, top = 28, bottom = 170;
+  const left = 32, right = 12, top = 34, bottom = 180;
   const plotWidth = width - left - right;
-  const max = Math.max(1, ...chartDays.flatMap(day => [day.starts, day.completions]));
+  const rawMax = Math.max(1, ...chartDays.flatMap(day => [day.starts, day.completions]));
+  const magnitude = 10 ** Math.floor(Math.log10(rawMax / 4));
+  const interval = Math.max(1, [1, 2, 5, 10].find(n => n * magnitude >= rawMax / 4) * magnitude);
+  const max = Math.ceil(rawMax / interval) * interval;
+  const slot = plotWidth / chartDays.length;
+  const rotate = slot < 60;
+  const height = rotate ? 245 : 215;
   const svg = svgElement('svg', {viewBox: `0 0 ${width} ${height}`, role: 'group', 'aria-label': 'Daily activity: started and finished runs. Days in UTC.'});
-  for (const value of [...new Set([0, Math.ceil(max / 2), max])]) {
+  for (let value = 0; value <= max; value += interval) {
     const y = bottom - value / max * (bottom - top);
     svg.append(svgElement('line', {x1: left, x2: width - right, y1: y, y2: y, class: 'chart-grid'}), svgElement('text', {x: left - 8, y: y + 4, 'text-anchor': 'end', class: 'chart-label'}, value));
   }
-  const slot = plotWidth / chartDays.length;
   const barWidth = Math.min(34, slot * .27);
-  const labelEvery = Math.max(1, Math.ceil(chartDays.length / Math.max(2, Math.floor(plotWidth / 80))));
+  const labelEvery = chartDays.length <= 14 ? 1 : Math.ceil(chartDays.length / Math.max(2, Math.floor(plotWidth / 35)));
   chartDays.forEach((day, index) => {
     const x = left + slot * (index + .5);
     const label = `${day.day}: ${count(day.starts)} started, ${count(day.completions)} finished`;
@@ -82,12 +92,13 @@ function drawChart() {
     group.append(svgElement('title', {}, label), svgElement('rect', {x: x - slot / 2, y: top, width: slot, height: bottom - top, class: 'chart-hit'}));
     for (const [value, offset, name] of [[day.starts, -barWidth - 1, 'chart-start'], [day.completions, 1, 'chart-finish']]) {
       const barHeight = value / max * (bottom - top);
-      group.append(svgElement('rect', {x: x + offset, y: bottom - barHeight, width: barWidth, height: barHeight, rx: Math.min(3, barWidth / 2), class: name}));
+      if (chartDays.length <= 14) group.append(svgElement('text', {x: x + offset + barWidth / 2, y: bottom - barHeight - 6, 'text-anchor': 'middle', class: 'chart-value'}, count(value)));
+      group.append(svgElement('rect', {x: x + offset, y: bottom - Math.max(2, barHeight), width: barWidth, height: Math.max(2, barHeight), rx: Math.min(3, barWidth / 2), class: name}));
     }
     const tip = svgElement('text', {x: Math.max(110, Math.min(width - 110, x)), y: 15, 'text-anchor': 'middle', class: 'day-tip chart-tip'}, `${day.day.slice(5)} · ${day.starts} started / ${day.completions} finished`);
     group.append(tip);
     svg.append(group);
-    if (index % labelEvery === 0) svg.append(svgElement('text', {x, y: 194, 'text-anchor': 'middle', class: 'chart-label'}, new Date(`${day.day}T00:00:00Z`).toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'})));
+    if (index % labelEvery === 0) svg.append(svgElement('text', {x, y: bottom + 22, 'text-anchor': rotate ? 'end' : 'middle', transform: rotate ? `rotate(-55 ${x} ${bottom + 22})` : '', class: 'chart-label chart-date', 'data-date': day.day}, new Date(`${day.day}T00:00:00Z`).toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'})));
   });
   container.append(svg);
 }
@@ -97,12 +108,13 @@ function renderLesson() {
   const s = report.lessons[key] || {};
   $('#lesson-name').textContent = key ? lessonName(key) : 'No lessons reported yet';
   const starts = number(s.fresh_starts), finishes = number(s.completions), times = s.completion_seconds || {};
+  $('#sample-note').textContent = starts < 30 ? `Early data — ${count(starts)} ${starts === 1 ? 'run' : 'runs'}. Treat percentages as rough. ` : '';
   const metrics = [
     ['Started', count(starts), 'Fresh lesson runs.'],
     ['Finished', count(finishes), 'Runs that reached the end.'],
-    ['Finish rate', starts ? `${(Math.min(finishes, starts) / starts * 100).toLocaleString('en-US', {maximumFractionDigits: 1})}%` : '—', 'Finishes ÷ fresh starts.'],
-    ['Median time to finish', duration(times.median), times.p25 != null && times.p75 != null ? `Middle 50%: ${duration(times.p25)}–${duration(times.p75)}` : 'No finishes timed yet.'],
-    ['Came back', count(s.continued_sessions), 'Continued lesson runs.'],
+    ['Finish rate', percent(Math.min(finishes, starts), starts), 'Finishes ÷ fresh starts.'],
+    ['Median finish time', duration(times.median), finishes > 0 && finishes < 5 ? `Based on ${count(finishes)} ${finishes === 1 ? 'finish' : 'finishes'}.` : times.p25 != null && times.p75 != null ? `Middle 50%: ${duration(times.p25)}–${duration(times.p75)}` : 'No finishes timed yet.'],
+    ['Came back', count(s.continued_sessions), 'Runs resumed from a save.'],
   ];
   $('#metrics').replaceChildren(...metrics.map(([label, value, caption]) => {
     const item = element('div', null, 'metric');
@@ -118,6 +130,7 @@ function renderLesson() {
     return {...row, step: index + 1, loads: number(row.loads), wrong: number(row.wrong), stopped: number(s.drop_off?.[index + 1])};
   });
   const maxDrop = Math.max(0, ...steps.map(row => row.stopped));
+  const hardest = steps.filter(row => row.loads > 0 && row.wrong > 0).reduce((best, row) => !best || row.wrong / row.loads > best.wrong / best.loads ? row : best, null);
   const barTotal = Math.max(starts, ...steps.map(row => row.loads));
   const table = element('table');
   table.setAttribute('aria-label', 'Step funnel');
@@ -134,9 +147,22 @@ function renderLesson() {
     const th = element('th', `Step ${row.step}`); th.scope = 'row'; tr.append(th);
     const reached = element('td', null, 'reached'), content = element('div', null, 'reach-content');
     content.append(meter(row.loads, barTotal), element('span', count(row.loads), 'reach-count')); reached.append(content);
-    const stopped = element('td', null, `stopped${row.stopped && row.stopped === maxDrop ? ' biggest-leak' : ''}`);
-    stopped.append(element('span', `${count(row.stopped)} stopped`, 'stop-count'));
-    tr.append(reached, element('td', percent(row.loads, starts), 'share'), stopped, element('td', seconds(row.avg_visible_seconds), 'time'), element('td', count(row.wrong), 'wrong'));
+    if (row.stopped && row.stopped === maxDrop) tr.classList.add('biggest-leak');
+    if (row === hardest) tr.classList.add('hardest-step');
+    const stopped = element('td', null, 'stopped');
+    stopped.append(element('span', row.stopped ? count(row.stopped) : '—', row.stopped ? 'stop-count' : 'zero'));
+    const wrong = element('td', null, 'wrong');
+    wrong.append(element('span', row.wrong ? count(row.wrong) : '—', row.wrong ? 'wrong-count' : 'zero'));
+    tr.append(reached, element('td', percent(row.loads, starts), 'share'), stopped, element('td', seconds(row.avg_visible_seconds), 'time'), wrong);
+    // Visual mobile summary duplicates the six accessible table columns, not their semantics.
+    const summary = element('td', null, 'mobile-summary');
+    summary.setAttribute('aria-hidden', 'true');
+    summary.append(document.createTextNode(percent(row.loads, starts)));
+    for (const [value, label, className] of [[row.stopped, 'stopped', 'stop-count'], [row.wrong, 'wrong', 'wrong-count']]) {
+      if (value) summary.append(document.createTextNode(' · '), element('span', `${count(value)} ${label}`, className));
+    }
+    if (row.avg_visible_seconds != null) summary.append(document.createTextNode(` · ${seconds(row.avg_visible_seconds)}`));
+    tr.append(summary);
   });
   $('#step-table').replaceChildren(table);
   $('#funnel-empty').hidden = steps.some(row => row.loads > 0);
@@ -145,8 +171,7 @@ function renderLesson() {
     const step = steps.find(row => row.stopped === maxDrop);
     insights.push(['Biggest drop', `${count(step.stopped)}${starts ? ` of ${count(starts)} runs (${percent(step.stopped, starts)})` : ' runs'} stopped at step ${step.step}.`]);
   }
-  const hardest = steps.reduce((best, row) => row.wrong > (best?.wrong || 0) ? row : best, null);
-  if (hardest) insights.push(['Hardest step', `Step ${hardest.step} (${count(hardest.wrong)} wrong ${hardest.wrong === 1 ? 'answer' : 'answers'}).`]);
+  if (hardest) insights.push(['Hardest step', `Step ${hardest.step} — ${count(hardest.wrong)} wrong ${hardest.wrong === 1 ? 'answer' : 'answers'} across ${count(hardest.loads)} ${hardest.loads === 1 ? 'run' : 'runs'}.`]);
   const slowest = steps.filter(row => row.loads > 0 && Number.isFinite(row.avg_visible_seconds)).sort((a, b) => b.avg_visible_seconds - a.avg_visible_seconds)[0];
   if (slowest) insights.push(['Slowest step', `Step ${slowest.step} (${seconds(slowest.avg_visible_seconds)} avg).`]);
   const devices = s.device || {}, deviceTotal = number(devices.desktop) + number(devices.phone);
@@ -185,9 +210,9 @@ async function loadReports() {
     $('#login-panel').hidden = true; $('#dashboard').hidden = false; reports.hidden = false;
     document.body.classList.add('loaded');
     renderLesson();
-    $('#updated').textContent = `Updated ${new Date().toLocaleTimeString([], {hour: 'numeric', minute: '2-digit', second: '2-digit'})}`;
+    $('#updated').textContent = `Updated ${new Date().toLocaleString('en-US', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short'})}`;
     const notice = data.dryRun ? 'Preview / local dry-run. No lesson records are stored here.' : 'Reports loaded.';
-    setStatus(notice + (saved ? '' : ' Tab storage is unavailable; the token will be forgotten on reload.'), data.dryRun || !saved ? 'warning' : '');
+    setStatus(notice + (saved ? '' : ' Tab storage is unavailable; the token will be forgotten on reload.'), data.dryRun || !saved ? 'warning' : 'success');
     $('#dashboard-heading').focus();
   } catch (error) {
     if (requestGeneration === generation && error.name !== 'AbortError') setStatus((error.message.startsWith('Token not accepted') ? error.message : 'Reports unavailable. Try again later.') + (report ? ' Showing the last loaded report.' : ''), 'error');
