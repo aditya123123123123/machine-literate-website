@@ -1,8 +1,13 @@
 // Anonymous aggregate snapshot supplied for dashboard review, not learner records.
+// Source breakdowns below are synthetic fixtures, not observed attribution.
 export const liveSnapshot = {
   dryRun: false,
   lessons: {
     'how-ai-learns': {
+      sources: {
+        from: [{key: 'newsletter', starts: 8, completions: 1}, {key: 'none', starts: 5, completions: 1}, {key: 'teacher', starts: 2, completions: 0}, {key: 'other', starts: 1, completions: 0}],
+        via: [{key: 'site-home', starts: 9, completions: 1}, {key: 'direct', starts: 3, completions: 0}, {key: 'search', starts: 2, completions: 1}, {key: 'none', starts: 2, completions: 0}],
+      },
       fresh_starts: 16,
       continued_sessions: 2,
       completions: 2,
@@ -26,6 +31,7 @@ export const liveSnapshot = {
   },
 };
 export const emptyLesson = {
+  sources: {from: [], via: []},
   fresh_starts: 0, continued_sessions: 0, completions: 0, completion_rate: 0,
   completion_seconds: {median: null, p25: null, p75: null},
   device: {desktop: 0, phone: 0}, steps: [], drop_off: {}, daily: [],

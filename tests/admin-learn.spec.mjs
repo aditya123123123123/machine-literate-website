@@ -17,6 +17,21 @@ async function accessibility(page) {
   const violations = await page.evaluate(async () => (await axe.run()).violations.filter(item => ['serious', 'critical'].includes(item.impact)));
   expect(violations).toEqual([]);
 }
+
+
+test('old reports and tied arrivals do not invent attribution or a top-source insight', async ({page}) => {
+ const data=structuredClone(liveSnapshot);delete data.lessons['how-ai-learns'].sources;
+ await signIn(page,data);
+ await expect(page.locator('#source-via')).toContainText('Before tracking16 starts · — finishes');
+ await expect(page.locator('#insights')).not.toContainText('Top arrival');
+ data.lessons['how-ai-learns'].sources={from:[],via:[{key:'search',starts:5,completions:1},{key:'social',starts:5,completions:0}]};
+ await page.unroute('**/api/learn-stats');
+ await page.route('**/api/learn-stats',route=>route.fulfill({json:data}));
+ await page.getByRole('button',{name:'Refresh'}).click();
+ await expect(page.locator('#source-via')).toContainText('Search engine');
+ await expect(page.locator('#insights')).not.toContainText('Top arrival');
+});
+
 const metric = (page, name) => page.locator('.metric').filter({has: page.getByText(name, {exact: true})}).locator('.metric-value');
 
 for (const viewport of [{width: 1280, height: 900}, {width: 390, height: 844}]) {
@@ -42,6 +57,12 @@ for (const viewport of [{width: 1280, height: 900}, {width: 390, height: 844}]) 
     await expect(page.locator('#insights')).toContainText('Step 2 — 4 wrong answers across 7 runs.');
     await expect(page.locator('#insights')).toContainText('Step 10 (56s avg).');
     await expect(page.locator('#insights')).toContainText('71% desktop.');
+    await expect(page.getByRole('heading', {name: 'Where starts come from'})).toBeVisible();
+    await expect(page.locator('#source-from li').first()).toHaveText('Newsletter8 starts · 1 finishes');
+    await expect(page.locator('#source-via li').first()).toHaveText('Our homepage9 starts · 1 finishes');
+    await expect(page.locator('#source-via')).toContainText('Before tracking');
+    await expect(page.locator('#insights')).toContainText('Our homepage — 9 of 14 starts with an arrival category.');
+    expect(await page.locator('#source-via .funnel-fill').first().getAttribute('width')).toBe('56.25');
     await expect(page.locator('#daily-chart [data-day]')).toHaveCount(4);
     await expect(page.locator('.chart-date')).toHaveText(['Dec 8', 'Dec 9', 'Dec 10', 'Dec 11']);
     await expect(page.locator('#sample-note')).toHaveText('Early data — 16 runs. Treat percentages as rough. ');
@@ -126,7 +147,7 @@ test('multiple lessons, missing UTC days and untrusted names render safely', asy
   await expect(page.locator('#lesson-name img')).toHaveCount(0);
   await expect(page.locator('#daily-chart [data-day]')).toHaveCount(3);
   await expect(page.locator('[data-day="2026-03-08"]')).toHaveAttribute('aria-label', '2026-03-08: 0 started, 0 finished');
-  await expect(page.getByRole('table').getByRole('row')).toHaveCount(4);
+  await expect(page.getByRole('table', {name: 'Step funnel'}).getByRole('row')).toHaveCount(4);
   await expect(metric(page, 'Finish rate')).toHaveText('—');
 });
 
@@ -134,6 +155,8 @@ for (const lessons of [{'how-ai-learns': emptyLesson}, {}]) test(`empty report h
   await signIn(page, {dryRun: true, lessons});
   await expect(page.getByRole('status')).toContainText('dry-run');
   await expect(page.getByText('No daily activity yet.')).toBeVisible();
+  await expect(page.locator('#source-from')).toHaveText('No tagged starts yet — share links like machineliterate.org/lesson/?from=newsletter');
+  await expect(page.locator('#source-via')).toHaveText('No fresh starts yet.');
   await expect(page.getByText('No device activity yet.')).toBeVisible();
   await expect(page.locator('#insights')).toBeHidden();
   await expect(page.locator('#reports')).not.toContainText(/NaN|Infinity|undefined/);

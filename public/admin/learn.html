@@ -42,6 +42,15 @@
         <div class="legend"><span><i class="starts-key"></i>Started</span><span><i class="finishes-key"></i>Finished</span></div>
         <div id="daily-chart"></div>
       </section>
+      <section class="panel sources-panel" aria-labelledby="sources-heading">
+        <div class="section-heading"><div><h2 id="sources-heading">Where starts come from</h2><p>Fresh starts and finishes from those same runs only; resumed runs are not attributed.</p></div></div>
+        <div class="source-columns">
+          <section aria-labelledby="tags-heading"><h3 id="tags-heading">Link tag</h3><div id="source-from"></div></section>
+          <section aria-labelledby="arrival-heading"><h3 id="arrival-heading">How they arrived</h3><div id="source-via"></div></section>
+        </div>
+        <p class="panel-note">“Direct” includes links opened from texts and many apps; tags come from <code>?from=</code> links.</p>
+        <p class="panel-note">Before tracking = starts without an arrival category, including older cached lessons. No tag includes untagged starts and older data. No website addresses are collected.</p>
+      </section>
       <section class="panel funnel-panel" aria-labelledby="funnel-heading">
         <div class="section-heading"><div><h2 id="funnel-heading">Where learners stop</h2><p>Step counts include runs that resumed later, so a step can show more runs than the one before it.</p></div></div>
         <p id="funnel-empty" class="empty" hidden>No step activity yet. The funnel will fill as lessons are used.</p>

@@ -103,6 +103,35 @@ function drawChart() {
   container.append(svg);
 }
 
+const arrivalLabels = {'site-home': 'Our homepage', 'site-lessons': 'Our Lessons page', 'site-other': 'Other page on our site', search: 'Search engine', social: 'Social media', school: 'School site', email: 'Email', 'other-site': 'Other website', direct: 'Direct / app / text', none: 'Before tracking'};
+const tagLabels = {newsletter: 'Newsletter', instagram: 'Instagram', linkedin: 'LinkedIn', x: 'X', tiktok: 'TikTok', youtube: 'YouTube', facebook: 'Facebook', email: 'Email', flyer: 'Flyer', school: 'School', teacher: 'Teacher', volunteer: 'Volunteer', partner: 'Partner', other: 'Other tag', none: 'No tag'};
+function sourceRows(s, dimension) {
+  const rows = s.sources?.[dimension];
+  // A report from the previous API has no source breakdown at all.
+  return (Array.isArray(rows) ? rows : number(s.fresh_starts) ? [{key: 'none', starts: s.fresh_starts, completions: null}] : [])
+    .filter(row => number(row.starts) > 0).slice().sort((a, b) => number(b.starts) - number(a.starts));
+}
+function drawSources(s) {
+  for (const dimension of ['from', 'via']) {
+    const container = $('#source-' + dimension), rows = sourceRows(s, dimension);
+    const labels = dimension === 'from' ? tagLabels : arrivalLabels;
+    container.replaceChildren();
+    if (dimension === 'from' && !rows.some(row => row.key !== 'none')) container.append(element('p', 'No tagged starts yet — share links like machineliterate.org/lesson/?from=newsletter', 'source-empty'));
+    if (!rows.length) {
+      if (dimension === 'via') container.append(element('p', 'No fresh starts yet.', 'source-empty'));
+      continue;
+    }
+    const list = element('ul', null, 'source-list');
+    const total = rows.reduce((sum, row) => sum + number(row.starts), 0);
+    for (const row of rows) {
+      const item = element('li'), heading = element('div', null, 'source-row');
+      const label = Object.hasOwn(labels, row.key) ? labels[row.key] : dimension === 'from' ? 'Other tag' : 'Before tracking';
+      heading.append(element('span', label, 'source-label'), element('span', `${count(row.starts)} starts · ${row.completions == null ? '—' : count(row.completions)} finishes`, 'source-count'));
+      item.append(heading, meter(row.starts, total));list.append(item);
+    }
+    container.append(list);
+  }
+}
 function renderLesson() {
   const key = picker.value;
   const s = report.lessons[key] || {};
@@ -123,6 +152,7 @@ function renderLesson() {
   }));
   chartDays = dailyRows(s.daily);
   drawChart();
+  drawSources(s);
   const sourceSteps = (s.steps || []).filter(row => Number.isInteger(row.step) && row.step > 0);
   const lastStep = Math.max(key === 'how-ai-learns' ? 12 : 0, ...sourceSteps.map(row => row.step), ...Object.keys(s.drop_off || {}).map(Number).filter(Number.isInteger));
   const steps = Array.from({length: lastStep}, (_, index) => {
@@ -167,6 +197,10 @@ function renderLesson() {
   $('#step-table').replaceChildren(table);
   $('#funnel-empty').hidden = steps.some(row => row.loads > 0);
   const insights = [];
+  const arrivals = sourceRows(s, 'via').filter(row => Object.hasOwn(arrivalLabels, row.key) && row.key !== 'none');
+  const trackedStarts = arrivals.reduce((sum, row) => sum + number(row.starts), 0);
+  // A clear majority and at least five starts, not a one-run or tied winner.
+  if (arrivals[0]?.starts >= 5 && arrivals[0].starts > trackedStarts / 2) insights.push(['Top arrival', `${arrivalLabels[arrivals[0].key]} — ${count(arrivals[0].starts)} of ${count(trackedStarts)} starts with an arrival category.`]);
   if (maxDrop > 0) {
     const step = steps.find(row => row.stopped === maxDrop);
     insights.push(['Biggest drop', `${count(step.stopped)}${starts ? ` of ${count(starts)} runs (${percent(step.stopped, starts)})` : ' runs'} stopped at step ${step.step}.`]);
@@ -224,7 +258,7 @@ picker.addEventListener('change', renderLesson);
 for (const button of document.querySelectorAll('[data-forget]')) button.addEventListener('click', () => {
   generation++; controller?.abort(); controller = null; report = null; chartDays = [];
   try { sessionStorage.removeItem('ml-report-token'); } catch { /* No persisted token. */ }
-  token.value = ''; $('#metrics').replaceChildren(); $('#step-table').replaceChildren(); $('#daily-chart').replaceChildren(); $('#insights').replaceChildren(); $('#devices').replaceChildren(); picker.replaceChildren();
+  token.value = ''; $('#source-from').replaceChildren(); $('#source-via').replaceChildren(); $('#metrics').replaceChildren(); $('#step-table').replaceChildren(); $('#daily-chart').replaceChildren(); $('#insights').replaceChildren(); $('#devices').replaceChildren(); picker.replaceChildren();
   reports.hidden = true; $('#dashboard').hidden = true; $('#login-panel').hidden = false; document.body.classList.remove('loaded');
   setBusy(false); setStatus('Token forgotten.'); token.focus();
 });

@@ -92,3 +92,62 @@ The hosting provider briefly processes request logs to run the site. The site do
 - [ ] Optional: legal-aid privacy sanity check.
 
 Do not merge or deploy to production until the two required approvals are complete.
+
+## Fresh-start sources (v3)
+
+The v2 nine-field contract is still accepted for cached bundles. V3 requires those
+same fields plus nullable `from` and `via`, non-null only on `attempt_start`.
+A resumed run (including a saved first step) sends neither source. New starts read
+`?from=` and `document.referrer` once; only the normalized tag and coarse category
+enter the event queue. Referrer URLs, hostnames, paths and query strings are never
+sent or retained in lesson records. No source is saved in browser storage.
+
+The client lowercases tags and discards anything outside `/^[a-z0-9-]{1,32}$/`.
+The server maps all unlisted strings to `other`, and absent tags to null. The fixed
+editable allowlist in `lib/learn.js` is: newsletter, instagram, linkedin, x, tiktok,
+youtube, facebook, email, flyer, school, teacher, volunteer, partner. Use broad
+campaign tags, never individual, classroom or school identifiers. Internal site
+lesson links remain untagged.
+
+Arrival values: `site-home`, `site-lessons`, `site-other`, `search`, `social`,
+`school`, `email`, `other-site`, `direct`. Specific school and webmail hosts take
+precedence over search providers; domain boundaries avoid substring matching.
+Direct includes missing/stripped referrers from apps and texts. Categories are
+approximate (for example, school Google Sites can look like other websites).
+
+### Additive storage migration
+
+```sql
+ALTER TABLE lesson_events_v2 ADD COLUMN IF NOT EXISTS source_from text, ADD COLUMN IF NOT EXISTS source_via text
+```
+
+Nullable columns preserve existing rows and old code's explicit INSERT/SELECT
+lists, avoid a second table and keep attribution within the same 12-month retention
+boundary. The migration runs idempotently after table creation, before new queries.
+No production database connection or manual migration is needed for review.
+`received_at` remains truncated to the hour; pruning is unchanged. Deploy new API
+and bundle together after approval. During rollout, an old API rejects v3 rather
+than storing unknown values; cached v2 clients remain accepted by the new API.
+
+Source reports count fresh starts and completions belonging to those same attempts
+only, not completions from resumed runs. Missing tags use `none` (No tag, including
+old data); missing arrival values use `none` (Before tracking, including cached
+old bundles). Legacy report responses with no sources show Before tracking and
+unknown source finishes rather than attributing resumed finishes. Existing totals,
+rates, funnel and time semantics remain unchanged. Top-arrival insight requires
+at least five starts and a strict majority of starts with an arrival category.
+
+### Privacy sentence added
+
+> It also records which of our share-links was used (from a fixed list) and a general category of how the visitor arrived, such as from a search engine or from our homepage, never the website address itself.
+
+`?nolog`, GPC and DNT still suppress all lesson events before source collection.
+The prebuilt bundle is patched by `scripts/lesson-sources.mjs` (fail-closed shape
+checks), renamed with a content hash, and recorded as v3 in build-info.json without
+misrepresenting the upstream source commit. `build:lesson` applies the same patch.
+Review screenshots use synthetic source counts, not actual learner attribution.
+
+Design reference: Vercel Analytics referral lists from Mobbin
+(https://mobbin.com/screens/f58e584d-9481-4125-961f-b08bde53529b): paired compact
+breakdowns, aligned totals and proportional bars, adapted to the existing green
+admin style with native lists, visible counts and one-column mobile layout.
