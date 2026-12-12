@@ -58,10 +58,10 @@ for (const viewport of [{width: 1280, height: 900}, {width: 390, height: 844}]) 
     await expect(page.locator('#insights')).toContainText('Step 10 (56s avg).');
     await expect(page.locator('#insights')).toContainText('71% desktop.');
     await expect(page.getByRole('heading', {name: 'Where starts come from'})).toBeVisible();
-    await expect(page.locator('#source-from li').first()).toHaveText('Newsletter8 starts · 1 finishes');
-    await expect(page.locator('#source-via li').first()).toHaveText('Our homepage9 starts · 1 finishes');
+    await expect(page.locator('#source-from li').first()).toHaveText('Newsletter8 starts · 1 finish');
+    await expect(page.locator('#source-via li').first()).toHaveText('Our homepage9 starts · 1 finish');
     await expect(page.locator('#source-via')).toContainText('Before tracking');
-    await expect(page.locator('#insights')).toContainText('Our homepage — 9 of 14 starts with an arrival category.');
+    await expect(page.locator('#insights')).toContainText('Our homepage — 9 of 14 starts since source tracking began.');
     expect(await page.locator('#source-via .funnel-fill').first().getAttribute('width')).toBe('56.25');
     await expect(page.locator('#daily-chart [data-day]')).toHaveCount(4);
     await expect(page.locator('.chart-date')).toHaveText(['Dec 8', 'Dec 9', 'Dec 10', 'Dec 11']);

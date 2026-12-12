@@ -105,6 +105,7 @@ function drawChart() {
 
 const arrivalLabels = {'site-home': 'Our homepage', 'site-lessons': 'Our Lessons page', 'site-other': 'Other page on our site', search: 'Search engine', social: 'Social media', school: 'School site', email: 'Email', 'other-site': 'Other website', direct: 'Direct / app / text', none: 'Before tracking'};
 const tagLabels = {newsletter: 'Newsletter', instagram: 'Instagram', linkedin: 'LinkedIn', x: 'X', tiktok: 'TikTok', youtube: 'YouTube', facebook: 'Facebook', email: 'Email', flyer: 'Flyer', school: 'School', teacher: 'Teacher', volunteer: 'Volunteer', partner: 'Partner', other: 'Other tag', none: 'No tag'};
+const plural = (value, one, many = one + 's') => `${count(value)} ${number(value) === 1 ? one : many}`;
 function sourceRows(s, dimension) {
   const rows = s.sources?.[dimension];
   // A report from the previous API has no source breakdown at all.
@@ -126,7 +127,7 @@ function drawSources(s) {
     for (const row of rows) {
       const item = element('li'), heading = element('div', null, 'source-row');
       const label = Object.hasOwn(labels, row.key) ? labels[row.key] : dimension === 'from' ? 'Other tag' : 'Before tracking';
-      heading.append(element('span', label, 'source-label'), element('span', `${count(row.starts)} starts · ${row.completions == null ? '—' : count(row.completions)} finishes`, 'source-count'));
+      heading.append(element('span', label, 'source-label'), element('span', `${plural(row.starts, 'start')} · ${row.completions == null ? '— finishes' : plural(row.completions, 'finish', 'finishes')}`, 'source-count'));
       item.append(heading, meter(row.starts, total));list.append(item);
     }
     container.append(list);
@@ -200,7 +201,7 @@ function renderLesson() {
   const arrivals = sourceRows(s, 'via').filter(row => Object.hasOwn(arrivalLabels, row.key) && row.key !== 'none');
   const trackedStarts = arrivals.reduce((sum, row) => sum + number(row.starts), 0);
   // A clear majority and at least five starts, not a one-run or tied winner.
-  if (arrivals[0]?.starts >= 5 && arrivals[0].starts > trackedStarts / 2) insights.push(['Top arrival', `${arrivalLabels[arrivals[0].key]} — ${count(arrivals[0].starts)} of ${count(trackedStarts)} starts with an arrival category.`]);
+  if (arrivals[0]?.starts >= 5 && arrivals[0].starts > trackedStarts / 2) insights.push(['Top arrival', `${arrivalLabels[arrivals[0].key]} — ${count(arrivals[0].starts)} of ${count(trackedStarts)} starts since source tracking began.`]);
   if (maxDrop > 0) {
     const step = steps.find(row => row.stopped === maxDrop);
     insights.push(['Biggest drop', `${count(step.stopped)}${starts ? ` of ${count(starts)} runs (${percent(step.stopped, starts)})` : ' runs'} stopped at step ${step.step}.`]);
