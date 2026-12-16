@@ -1,0 +1,1 @@
+export const linkSnapshot={dryRun:false,links:[{slug:'smith-dalton',person_clicks:2,scanner_clicks:4,first_click:'2026-12-15T20:40:00Z',last_click:'2026-12-15T20:45:00Z',first_person_click:'2026-12-15T20:42:00Z'},{slug:'lee-school',person_clicks:0,scanner_clicks:1,first_click:'2026-12-15T20:30:00Z',last_click:'2026-12-15T20:30:00Z',first_person_click:null}]};

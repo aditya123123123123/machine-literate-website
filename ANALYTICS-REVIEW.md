@@ -93,6 +93,34 @@ The hosting provider briefly processes request logs to run the site. The site do
 
 Do not merge or deploy to production until the two required approvals are complete.
 
+## Email short links (/go/)
+
+Adult-only teacher outreach can use `/go/smith-dalton`; no registration is needed.
+Slugs identify an adult recipient: never use student names or student identifiers.
+The private report counts clicks, not unique people or confirmed teacher opens.
+The redirect always goes to `/lesson/?from=email`, without the identifying slug.
+
+The separate `link_clicks` table stores only `slug`, minute-truncated `clicked_at`,
+and `kind` (`person` or `scanner`). It never stores IP addresses, user-agent strings,
+referrers, email addresses, device details or lesson attempt identifiers. Slugs can
+contain adult names, so these records are not anonymous and are never joined to
+lesson analytics. The link table initializes lazily and independently; its failures
+cannot prevent a redirect or break lesson analytics.
+
+HEAD requests, absent user agents and the exported scanner-pattern list are marked
+as scanners. This heuristic is approximate: scanners can look like browsers and
+real visitors can use automation. Compare times with the sending time; opens within
+a minute or two of sending are usually email security checks, not proof of reading.
+
+Only production with a configured database logs. `?nolog` (any value), GPC and DNT
+suppress link logging. Original query parameters survive the rewrite, but are not
+retained in the table or forwarded to the lesson. Thus `?nolog` on a short link opts
+out of link logging only; use `/lesson/?nolog` to suppress lesson analytics too.
+Rows older than 12 months are pruned on insert and on authenticated report reads.
+The endpoint and report are no-store/noindex; the redirect strips the referrer.
+The report uses the existing Bearer token and remains a dry run outside production.
+No production database connection or env changes were used for review.
+
 ## Fresh-start sources (v3)
 
 The v2 nine-field contract is still accepted for cached bundles. V3 requires those

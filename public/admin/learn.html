@@ -50,6 +50,11 @@
         </div>
         <p class="panel-note">Link tags come from shared links like <code>/lesson/?from=newsletter</code>. “Direct / app / text” includes links opened from texts and many apps. “Before tracking” and “No tag” include runs from before source tracking was added. No website addresses are collected.</p>
       </section>
+      <section class="panel links-panel" aria-labelledby="links-heading">
+        <div class="section-heading"><div><h2 id="links-heading">Email link clicks</h2><p>Who opened a /go/ link. Clicks within a minute or two of sending are usually school email scanners, not the teacher.</p></div></div>
+        <div id="link-clicks"></div>
+        <p class="panel-note">Times in America/New_York. Real clicks counts every non-scanner click, not unique teachers. Scanner detection is approximate.</p>
+      </section>
       <section class="panel funnel-panel" aria-labelledby="funnel-heading">
         <div class="section-heading"><div><h2 id="funnel-heading">Where learners stop</h2><p>Step counts include runs that resumed later, so a step can show more runs than the one before it.</p></div></div>
         <p id="funnel-empty" class="empty" hidden>No step activity yet. The funnel will fill as lessons are used.</p>
@@ -60,7 +65,7 @@
         <section class="panel" aria-labelledby="devices-heading"><div class="section-heading"><div><h2 id="devices-heading">Devices</h2><p>Counts every run, including resumed ones.</p></div></div><div id="devices"></div></section>
         <aside class="panel reading-note" aria-labelledby="reading-heading"><h2 id="reading-heading">Reading these numbers</h2><p>Finish rate is approximate: finishes divided by fresh starts, capped at 100%. Continued sessions are separate runs, so step counts can exceed fresh starts.</p><p>Time counts only while the lesson tab is visible. Once there are 5 or more finishes, the finish-time card also shows the middle 50% range.</p><p>Devices and step counts include resumed runs, so their totals can differ slightly from fresh starts.</p></aside>
       </div>
-      <footer>Anonymous by design: no names, no IPs, no cookies. Internal testing can be excluded with <code>/lesson/?nolog</code>. Data kept 12 months.</footer>
+      <footer>Lesson records are anonymous; email link names may identify adult recipients. No IPs or cookies are stored. Exclude internal testing with <code>?nolog</code> on lesson or /go/ links. Data kept 12 months.</footer>
     </div>
   </main>
 </body>

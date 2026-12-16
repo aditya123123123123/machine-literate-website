@@ -223,14 +223,55 @@ function renderLesson() {
     device.append(heading, meter(devices[key], deviceTotal)); $('#devices').append(device);
   }
 }
+const linkFormat = new Intl.DateTimeFormat('en-US', {timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'});
+const linkTime = value => {
+  if (!value || !Number.isFinite(Date.parse(value))) return '—';
+  const part = Object.fromEntries(linkFormat.formatToParts(new Date(value)).map(({type, value}) => [type, value]));
+  return `${part.month} ${part.day}, ${part.hour}:${part.minute} ${part.dayPeriod}`; // Same text in every browser engine.
+};
+function drawLinks(data) {
+  const container = $('#link-clicks');
+  container.replaceChildren();
+  if (!data || !Array.isArray(data.links)) throw new Error('Invalid link report');
+  if (data.dryRun || !data.links.length) { container.append(element('p', 'No email link clicks yet.', 'empty')); return; }
+  const scroll = element('div', null, 'links-scroll');
+  scroll.tabIndex = 0; scroll.setAttribute('role', 'region'); scroll.setAttribute('aria-label', 'Email link clicks table, scroll for more columns');
+  const table = element('table', null, 'links-table');
+  table.setAttribute('aria-label', 'Email link clicks');
+  const header = table.createTHead().insertRow();
+  const titles = ['Link', 'Real clicks', 'Scanners', 'First real click', 'Last click'];
+  for (const title of titles) {
+    const th = element('th', title); th.scope = 'col'; header.append(th);
+  }
+  const body = table.createTBody();
+  for (const row of data.links) {
+    const tr = body.insertRow(), th = element('th', row.slug); th.scope = 'row';
+    const cells = [count(row.person_clicks), count(row.scanner_clicks), linkTime(row.first_person_click), linkTime(row.last_click)].map((value, index) => { const td = element('td', value); td.dataset.label = titles[index + 1]; return td; });
+    tr.append(th, ...cells);
+  }
+  scroll.append(table); container.append(scroll);
+}
+async function loadLinks(options, requestGeneration) {
+  try {
+    const response = await fetch('/api/link-stats', options);
+    if (!response.ok) throw new Error('Link report unavailable');
+    const data = await response.json();
+    if (requestGeneration === generation) drawLinks(data);
+  } catch (error) {
+    if (requestGeneration === generation && error.name !== 'AbortError') $('#link-clicks').replaceChildren(element('p', "Couldn't load link clicks", 'empty'));
+  }
+}
 async function loadReports() {
   const requestGeneration = ++generation;
   controller?.abort();
   controller = new AbortController();
   const submittedToken = token.value;
   setBusy(true); setStatus('Loading reports…');
+  const options = {headers: {Authorization: 'Bearer ' + submittedToken}, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: controller.signal};
+  $('#link-clicks').replaceChildren(element('p', 'Loading link clicks…', 'empty'));
+  void loadLinks(options, requestGeneration); // Independent: slow or failed links cannot block the lesson report.
   try {
-    const response = await fetch('/api/learn-stats', {headers: {Authorization: 'Bearer ' + submittedToken}, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: controller.signal});
+    const response = await fetch('/api/learn-stats', options);
     if (!response.ok) throw new Error(response.status === 401 ? 'Token not accepted. Check it and try again.' : 'Reports unavailable. Try again later.');
     const data = await response.json();
     if (!data || typeof data.lessons !== 'object' || data.lessons === null || Array.isArray(data.lessons)) throw new Error('Reports unavailable. Try again later.');
@@ -259,7 +300,7 @@ picker.addEventListener('change', renderLesson);
 for (const button of document.querySelectorAll('[data-forget]')) button.addEventListener('click', () => {
   generation++; controller?.abort(); controller = null; report = null; chartDays = [];
   try { sessionStorage.removeItem('ml-report-token'); } catch { /* No persisted token. */ }
-  token.value = ''; $('#source-from').replaceChildren(); $('#source-via').replaceChildren(); $('#metrics').replaceChildren(); $('#step-table').replaceChildren(); $('#daily-chart').replaceChildren(); $('#insights').replaceChildren(); $('#devices').replaceChildren(); picker.replaceChildren();
+  token.value = ''; $('#link-clicks').replaceChildren(); $('#source-from').replaceChildren(); $('#source-via').replaceChildren(); $('#metrics').replaceChildren(); $('#step-table').replaceChildren(); $('#daily-chart').replaceChildren(); $('#insights').replaceChildren(); $('#devices').replaceChildren(); picker.replaceChildren();
   reports.hidden = true; $('#dashboard').hidden = true; $('#login-panel').hidden = false; document.body.classList.remove('loaded');
   setBusy(false); setStatus('Token forgotten.'); token.focus();
 });

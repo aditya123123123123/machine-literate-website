@@ -4,7 +4,9 @@ import {createRequire} from 'node:module';
 import {liveSnapshot, emptyLesson} from './fixtures/learn-stats.mjs';
 const require = createRequire(import.meta.url);
 const axeSource = await readFile(require.resolve('axe-core/axe.min.js'), 'utf8');
+import {linkSnapshot} from './fixtures/link-stats.mjs';
 const fixtureToken = 'admin-dashboard-fixture-only';
+test.beforeEach(async ({page}) => { await page.route('**/api/link-stats', route => route.fulfill({json:linkSnapshot})); });
 async function signIn(page, payload = liveSnapshot) {
   await page.route('**/api/learn-stats', route => route.fulfill({json: payload}));
   await page.goto('/admin/learn');
@@ -58,6 +60,11 @@ for (const viewport of [{width: 1280, height: 900}, {width: 390, height: 844}]) 
     await expect(page.locator('#insights')).toContainText('Step 10 (56s avg).');
     await expect(page.locator('#insights')).toContainText('71% desktop.');
     await expect(page.getByRole('heading', {name: 'Where starts come from'})).toBeVisible();
+    const links = page.getByRole('table', {name: 'Email link clicks', exact:true});
+    await expect(links.getByRole('columnheader')).toHaveText(['Link','Real clicks','Scanners','First real click','Last click']);
+    await expect(links.locator('tbody tr').first().locator('th,td')).toHaveText(['smith-dalton','2','4','Dec 15, 3:42 PM','Dec 15, 3:45 PM']);
+    await expect(links.locator('tbody tr').nth(1).locator('th,td')).toHaveText(['lee-school','0','1','—','Dec 15, 3:30 PM']);
+    if (viewport.width === 390) expect(await page.locator('.links-scroll').evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
     await expect(page.locator('#source-from li').first()).toHaveText('Newsletter8 starts · 1 finish');
     await expect(page.locator('#source-via li').first()).toHaveText('Our homepage9 starts · 1 finish');
     await expect(page.locator('#source-via')).toContainText('Before tracking');
@@ -197,6 +204,32 @@ test('forgetting during an in-flight request cannot restore the report or token'
   await expect(page.getByRole('status')).toHaveText('Token forgotten.');
   await expect(page.locator('#reports')).toBeHidden();
   expect(await page.evaluate(() => sessionStorage.getItem('ml-report-token'))).toBeNull();
+});
+
+for (const dryRun of [true,false]) test(`email link empty state (dryRun=${dryRun})`, async ({page}) => {
+  await page.route('**/api/link-stats', route => route.fulfill({json:{dryRun,links:dryRun?linkSnapshot.links:[]}}));
+  await signIn(page);
+  await expect(page.locator('#link-clicks')).toHaveText('No email link clicks yet.');
+});
+test('email link failure cannot break lesson report and uses the same private request options', async ({page}) => {
+  let request;
+  await page.route('**/api/link-stats', route => {request=route.request();return route.fulfill({status:503,body:'private server details'});});
+  await signIn(page);
+  await expect(page.locator('#link-clicks')).toHaveText("Couldn't load link clicks");
+  await expect(metric(page,'Started')).toHaveText('16');
+  expect(request.headers().authorization).toBe(`Bearer ${fixtureToken}`);
+  expect(request.headers().referer).toBeUndefined();expect(request.headers().cookie).toBeUndefined();
+  await accessibility(page);
+});
+test('slow link requests do not delay lessons and cannot restore forgotten data', async ({page}) => {
+  let release;
+  await page.route('**/api/link-stats', async route => {await new Promise(resolve=>{release=resolve;});await route.fulfill({json:linkSnapshot});});
+  await signIn(page);
+  await expect(metric(page,'Started')).toHaveText('16');
+  await expect.poll(()=>!!release).toBe(true);
+  await page.getByRole('button',{name:'Forget token'}).click();release();
+  await expect(page.locator('#link-clicks')).toBeEmpty();
+  await expect(page.locator('#reports')).toBeHidden();
 });
 
 test('blocked session storage still allows reports without falling back to local storage', async ({page}) => {

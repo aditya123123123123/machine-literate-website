@@ -55,6 +55,10 @@
   ],
   "rewrites": [
     {
+      "source": "/go/:slug",
+      "destination": "/api/go?slug=:slug"
+    },
+    {
       "source": "/lesson",
       "destination": "/lesson/index.html"
     }

@@ -44,12 +44,13 @@ for (const width of [360, 390]) {
 test('privacy explains stored signup fields and the public contact address', async ({ page }) => {
   await page.goto('/privacy');
   const main = page.locator('main');
-  for (const text of ['December 12, 2026', 'Machine Literate, Inc.', '501(c)(3)', '43-2331175',
+  for (const text of ['December 15, 2026', 'Machine Literate, Inc.', '501(c)(3)', '43-2331175',
     '845 United Nations Plaza, Apt 10A, New York, NY 10017', 'steps were reached and finished', 'wrong tries', 'time spent on each step', 'phone or computer', 'temporary random number', 'which of our share-links was used (from a fixed list)', 'general category of how the visitor arrived', 'never the website address itself', '12 months', 'do not store IP addresses', 'hosting provider briefly processes request logs', 'Global Privacy Control', 'Do Not Track', '?nolog',
     'name, email, chosen role and optional note', 'ad click ID', 'ads on Google Search', 'delete your previously submitted contact details or volunteer info', 'signup number', 'saved only in your browser and never sent to us', 'Vercel Web Analytics', 'Google Analytics',
     'does not set cookies', 'only if you click Allow', '2 months', 'Google Signals and ad personalization are turned off', 'Cookie settings', 'local storage', 'We do not send names or email addresses', 'There are no ads', 'remove a child’s info']) {
     await expect(main).toContainText(text);
   }
+  await expect(main.locator('p').filter({hasText: 'Some emails we send to teachers'})).toHaveText('Some emails we send to teachers use a personal short link, like machineliterate.org/go/smith-dalton, so we know whether the link was opened. We record only the link name, the time to the minute, and whether the click looked like an automatic email scanner. We don’t record IP addresses or device details, and we delete these records after 12 months.');
   await expect(main.getByRole('link', { name: 'volunteer@machineliterate.org' })).toHaveAttribute('href', 'mailto:volunteer@machineliterate.org');
   await expect(main.getByRole('link', { name: 'Google’s privacy policy' })).toHaveAttribute('href', 'https://policies.google.com/privacy');
 });

@@ -41,8 +41,14 @@ createServer(async (req, res) => {
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     return res.end('User-agent: *\nDisallow: /\n');
   }
+  if (/^\/go\/[^/]+$/.test(url.pathname)) {
+    let slug;try { slug = decodeURIComponent(url.pathname.slice(4)); } catch { slug = ''; }
+    url.pathname = '/api/go';
+    url.searchParams.set('slug', slug);
+    req.url = url.pathname + url.search; // Preserve opt-outs and other original query parameters.
+  }
   if (url.pathname.startsWith('/api/')) {
-    if (!['/api/waitlist', '/api/volunteer', '/api/learn', '/api/learn-stats'].includes(url.pathname)) { res.statusCode = 404; return res.end('Not found'); }
+    if (!['/api/waitlist', '/api/volunteer', '/api/learn', '/api/learn-stats', '/api/go', '/api/link-stats'].includes(url.pathname)) { res.statusCode = 404; return res.end('Not found'); }
     const name = url.pathname.slice(5).replace(/[^a-z0-9-]/gi, '');
     try {
       const mod = await import(join(root, 'api', `${name}.js`));
