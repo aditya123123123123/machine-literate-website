@@ -229,36 +229,64 @@ const linkTime = value => {
   const part = Object.fromEntries(linkFormat.formatToParts(new Date(value)).map(({type, value}) => [type, value]));
   return `${part.month} ${part.day}, ${part.hour}:${part.minute} ${part.dayPeriod}`; // Same text in every browser engine.
 };
+const personName = value => value ? value.replace(/-/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase()) : 'Unassigned';
+function drawPeople(data) {
+  const container = $('#outreach-people'); container.replaceChildren();
+  const people = data.dryRun ? [] : data.people || [];
+  $('#known-people').replaceChildren(...people.filter(row => row.person).map(row => { const option = element('option'); option.value = row.person; return option; }));
+  if (!people.length) { container.append(element('p', 'No outreach links yet.', 'empty')); return; }
+  const table = element('table', null, 'links-table'); table.setAttribute('aria-label', 'Outreach by person');
+  const titles = ['Person', 'Emails sent', 'Real clicks', 'Click rate', 'Scanner clicks'];
+  const header = table.createTHead().insertRow();
+  for (const title of titles) { const th = element('th', title); th.scope = 'col'; header.append(th); }
+  const body = table.createTBody();
+  for (const row of people) {
+    const tr = body.insertRow(), th = element('th', personName(row.person)); th.scope = 'row'; tr.append(th);
+    for (const [index, value] of [count(row.emails_sent), count(row.real_clicks), row.rate == null ? '—' : percent(row.real_clicks, row.emails_sent), count(row.scanner_clicks)].entries()) {
+      const td = element('td', value); td.dataset.label = titles[index + 1];
+      if (index === 2 && row.rate != null) td.append(element('span', `${count(row.real_clicks)} of ${count(row.emails_sent)}`, 'rate-detail'));
+      tr.append(td);
+    }
+  }
+  const scroll = element('div', null, 'links-scroll'); scroll.append(table); container.append(scroll);
+}
 function drawLinks(data) {
   const container = $('#link-clicks');
   container.replaceChildren();
   if (!data || !Array.isArray(data.links)) throw new Error('Invalid link report');
-  if (data.dryRun || !data.links.length) { container.append(element('p', 'No email link clicks yet.', 'empty')); return; }
+  drawPeople(data);
+  $('.links-panel').hidden = data.dryRun || !data.links.length;
+  if ($('.links-panel').hidden) return;
   const scroll = element('div', null, 'links-scroll');
   scroll.tabIndex = 0; scroll.setAttribute('role', 'region'); scroll.setAttribute('aria-label', 'Email link clicks table, scroll for more columns');
   const table = element('table', null, 'links-table');
   table.setAttribute('aria-label', 'Email link clicks');
   const header = table.createTHead().insertRow();
-  const titles = ['Link', 'Real clicks', 'Scanners', 'First real click', 'Last click'];
+  const titles = ['Link', 'Person', 'Real clicks', 'Scanners', 'First real click', 'Last click'];
   for (const title of titles) {
     const th = element('th', title); th.scope = 'col'; header.append(th);
   }
   const body = table.createTBody();
   for (const row of data.links) {
     const tr = body.insertRow(), th = element('th', row.slug); th.scope = 'row';
-    const cells = [count(row.person_clicks), count(row.scanner_clicks), linkTime(row.first_person_click), linkTime(row.last_click)].map((value, index) => { const td = element('td', value); td.dataset.label = titles[index + 1]; return td; });
+    const cells = [personName(row.person), count(row.person_clicks), count(row.scanner_clicks), linkTime(row.first_person_click), linkTime(row.last_click)].map((value, index) => { const td = element('td', value); td.dataset.label = titles[index + 1]; return td; });
     tr.append(th, ...cells);
   }
   scroll.append(table); container.append(scroll);
 }
+let linkGeneration = 0;
 async function loadLinks(options, requestGeneration) {
+  const currentLinks = ++linkGeneration;
   try {
     const response = await fetch('/api/link-stats', options);
     if (!response.ok) throw new Error('Link report unavailable');
     const data = await response.json();
-    if (requestGeneration === generation) drawLinks(data);
+    if (requestGeneration === generation && currentLinks === linkGeneration) drawLinks(data);
   } catch (error) {
-    if (requestGeneration === generation && error.name !== 'AbortError') $('#link-clicks').replaceChildren(element('p', "Couldn't load link clicks", 'empty'));
+    if (requestGeneration === generation && currentLinks === linkGeneration && error.name !== 'AbortError') {
+      $('#outreach-people').replaceChildren(element('p', "Couldn't load outreach counts", 'empty'));
+      $('.links-panel').hidden = false; $('#link-clicks').replaceChildren(element('p', "Couldn't load link clicks", 'empty'));
+    }
   }
 }
 async function loadReports() {
@@ -268,6 +296,7 @@ async function loadReports() {
   const submittedToken = token.value;
   setBusy(true); setStatus('Loading reports…');
   const options = {headers: {Authorization: 'Bearer ' + submittedToken}, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: controller.signal};
+  $('#outreach-people').replaceChildren(element('p', 'Loading outreach counts…', 'empty'));
   $('#link-clicks').replaceChildren(element('p', 'Loading link clicks…', 'empty'));
   void loadLinks(options, requestGeneration); // Independent: slow or failed links cannot block the lesson report.
   try {
@@ -294,11 +323,35 @@ async function loadReports() {
     if (requestGeneration === generation && error.name !== 'AbortError') setStatus((error.message.startsWith('Token not accepted') ? error.message : 'Reports unavailable. Try again later.') + (report ? ' Showing the last loaded report.' : ''), 'error');
   } finally { if (requestGeneration === generation) setBusy(false); }
 }
+let sendsController = null;
+async function saveSends(method) {
+  const person = $('#outreach-person'), emails = $('#emails-sent'), message = $('#sends-status');
+  if (!person.reportValidity() || method === 'POST' && !emails.reportValidity()) return;
+  const requestGeneration = generation;
+  sendsController?.abort(); sendsController = new AbortController();
+  const currentSends = sendsController;
+  for (const button of $('#log-sends').querySelectorAll('button')) button.disabled = true;
+  message.className = ''; message.textContent = 'Saving…';
+  try {
+    const response = await fetch('/api/outreach-sends', {method, headers: {Authorization: 'Bearer ' + token.value, 'Content-Type': 'application/json'}, body: JSON.stringify({person: person.value, ...(method === 'POST' ? {emails: Number(emails.value)} : {})}), cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: sendsController.signal});
+    if (!response.ok) throw new Error('save');
+    const data = await response.json();
+    if (requestGeneration !== generation) return;
+    message.textContent = data.dryRun ? 'Preview only: nothing saved' : method === 'POST' ? 'Emails added.' : 'Last entry removed, if present.';
+    await loadLinks({headers: {Authorization: 'Bearer ' + token.value}, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: sendsController.signal}, requestGeneration);
+  } catch (error) {
+    if (requestGeneration === generation && error.name !== 'AbortError') { message.className = 'error'; message.textContent = "Couldn't save email counts. Check the person and number, then try again."; }
+  } finally { if (currentSends === sendsController) for (const button of $('#log-sends').querySelectorAll('button')) button.disabled = false; }
+}
+$('#log-sends').addEventListener('submit', event => { event.preventDefault(); void saveSends('POST'); });
+$('#undo-sends').addEventListener('click', () => void saveSends('DELETE'));
 $('#login').addEventListener('submit', event => { event.preventDefault(); void loadReports(); });
 $('#refresh').addEventListener('click', () => void loadReports());
 picker.addEventListener('change', renderLesson);
 for (const button of document.querySelectorAll('[data-forget]')) button.addEventListener('click', () => {
-  generation++; controller?.abort(); controller = null; report = null; chartDays = [];
+  generation++; controller?.abort(); sendsController?.abort(); controller = null; report = null; chartDays = [];
+  $('#outreach-people').replaceChildren(); $('#known-people').replaceChildren(); $('#log-sends').reset(); $('#sends-status').textContent = '';
+  for (const button of $('#log-sends').querySelectorAll('button')) button.disabled = false;
   try { sessionStorage.removeItem('ml-report-token'); } catch { /* No persisted token. */ }
   token.value = ''; $('#link-clicks').replaceChildren(); $('#source-from').replaceChildren(); $('#source-via').replaceChildren(); $('#metrics').replaceChildren(); $('#step-table').replaceChildren(); $('#daily-chart').replaceChildren(); $('#insights').replaceChildren(); $('#devices').replaceChildren(); picker.replaceChildren();
   reports.hidden = true; $('#dashboard').hidden = true; $('#login-panel').hidden = false; document.body.classList.remove('loaded');

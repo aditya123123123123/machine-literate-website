@@ -95,13 +95,28 @@ Do not merge or deploy to production until the two required approvals are comple
 
 ## Email short links (/go/)
 
-Adult-only teacher outreach can use `/go/smith-dalton`; no registration is needed.
-Slugs identify an adult recipient: never use student names or student identifiers.
-The private report counts clicks, not unique people or confirmed teacher opens.
-The redirect always goes to `/lesson/?from=email`, without the identifying slug.
+Use one link per outreach person, such as `/go/oumar` or `/go/ajax`, for every
+teacher they email. The person segment is our own adult staff/volunteer first name.
+Optional `/go/oumar/smith-dalton` links add adult-recipient detail; never use student
+names or student identifiers. No link registration is required. Both segments are
+lowercased and validated (person up to 24 characters, optional slug up to 48).
+The redirect always goes to `/lesson/?from=email`, without either identifier.
 
-The separate `link_clicks` table stores only `slug`, minute-truncated `clicked_at`,
-and `kind` (`person` or `scanner`). It never stores IP addresses, user-agent strings,
+The private dashboard's Log emails sent form adds a count (1–500) for a person.
+`outreach_sends` stores person, sent_on (date), emails, and an internal monotonic
+identity key so Undo last reliably removes the latest entry even on the same day.
+The key identifies only a count entry, not a recipient or browser. These rows use
+the same 12-month retention. POST and DELETE `/api/outreach-sends` require the
+report Bearer token before parsing anything, and are dry runs outside production.
+There is no teacher registry or make-links workflow.
+
+Click rate = real clicks / emails sent, not unique-teacher open rate. Repeat clicks
+and forwarded links count again, so rates can exceed 100%; scanners do not count.
+People without send counts show an unknown rate, and people with no clicks still
+appear. Optional teacher-link details stay hidden when no such clicks exist.
+
+The separate `link_clicks` table stores only `person`, `slug` (empty for person-only
+links), minute-truncated `clicked_at`, and `kind` (`person` or `scanner`). It never stores IP addresses, user-agent strings,
 referrers, email addresses, device details or lesson attempt identifiers. Slugs can
 contain adult names, so these records are not anonymous and are never joined to
 lesson analytics. The link table initializes lazily and independently; its failures

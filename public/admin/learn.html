@@ -50,8 +50,23 @@
         </div>
         <p class="panel-note">Link tags come from shared links like <code>/lesson/?from=newsletter</code>. “Direct / app / text” includes links opened from texts and many apps. “Before tracking” and “No tag” include runs from before source tracking was added. No website addresses are collected.</p>
       </section>
-      <section class="panel links-panel" aria-labelledby="links-heading">
-        <div class="section-heading"><div><h2 id="links-heading">Email link clicks</h2><p>Who opened a /go/ link. Clicks within a minute or two of sending are usually school email scanners, not the teacher.</p></div></div>
+      <section class="panel people-panel" aria-labelledby="people-heading">
+        <div class="section-heading"><div><h2 id="people-heading">Outreach by person</h2><p>Use one link for all your emails, like <code>machineliterate.org/go/oumar</code>.</p></div></div>
+        <div id="outreach-people"></div>
+        <p class="panel-note">Click rate = real clicks ÷ emails sent. A teacher who clicks twice counts twice, and forwarded emails count too, so treat it as a rough signal. Scanner clicks don't count. Small numbers swing a lot.</p>
+        <form id="log-sends" aria-labelledby="sends-heading">
+          <h3 id="sends-heading">Log emails sent</h3>
+          <div class="sends-fields">
+            <div><label for="outreach-person">Person</label><input id="outreach-person" name="person" list="known-people" maxlength="24" pattern="[A-Za-z0-9]+(-[A-Za-z0-9]+)*" placeholder="oumar" autocomplete="off" required><datalist id="known-people"></datalist></div>
+            <div><label for="emails-sent">Emails sent</label><input id="emails-sent" name="emails" type="number" min="1" max="500" step="1" required></div>
+            <button type="submit" class="primary">Add</button><button type="button" id="undo-sends">Undo last</button>
+          </div>
+          <p class="small">Add only new emails sent, not your running total. Undo last removes the latest entry for the person above.</p>
+          <p id="sends-status" aria-live="polite" aria-atomic="true"></p>
+        </form>
+      </section>
+      <section class="panel links-panel" aria-labelledby="links-heading" hidden>
+        <div class="section-heading"><div><h2 id="links-heading">Email link clicks</h2><p>Optional per-teacher links, like /go/oumar/smith-dalton. Clicks within a minute or two of sending are usually school email scanners, not the teacher.</p></div></div>
         <div id="link-clicks"></div>
         <p class="panel-note">Times in America/New_York. Real clicks counts every non-scanner click, not unique teachers. Scanner detection is approximate.</p>
       </section>

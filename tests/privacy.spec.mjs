@@ -50,7 +50,7 @@ test('privacy explains stored signup fields and the public contact address', asy
     'does not set cookies', 'only if you click Allow', '2 months', 'Google Signals and ad personalization are turned off', 'Cookie settings', 'local storage', 'We do not send names or email addresses', 'There are no ads', 'remove a child’s info']) {
     await expect(main).toContainText(text);
   }
-  await expect(main.locator('p').filter({hasText: 'Some emails we send to teachers'})).toHaveText('Some emails we send to teachers use a personal short link, like machineliterate.org/go/smith-dalton, so we know whether the link was opened. We record only the link name, the time to the minute, and whether the click looked like an automatic email scanner. We don’t record IP addresses or device details, and we delete these records after 12 months.');
+  await expect(main.locator('p').filter({hasText: 'Some emails we send to teachers'})).toHaveText('Some emails we send to teachers use a short link, like machineliterate.org/go/oumar, that shows which team member sent the email. We record the link name, the time to the minute, and whether the click looked like an automatic email scanner. We also count emails sent by each team member to estimate click rates. We don’t record IP addresses or device details, and we delete these records after 12 months.');
   await expect(main.getByRole('link', { name: 'volunteer@machineliterate.org' })).toHaveAttribute('href', 'mailto:volunteer@machineliterate.org');
   await expect(main.getByRole('link', { name: 'Google’s privacy policy' })).toHaveAttribute('href', 'https://policies.google.com/privacy');
 });

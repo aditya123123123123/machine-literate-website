@@ -61,10 +61,16 @@ for (const viewport of [{width: 1280, height: 900}, {width: 390, height: 844}]) 
     await expect(page.locator('#insights')).toContainText('71% desktop.');
     await expect(page.getByRole('heading', {name: 'Where starts come from'})).toBeVisible();
     const links = page.getByRole('table', {name: 'Email link clicks', exact:true});
-    await expect(links.getByRole('columnheader')).toHaveText(['Link','Real clicks','Scanners','First real click','Last click']);
-    await expect(links.locator('tbody tr').first().locator('th,td')).toHaveText(['smith-dalton','2','4','Dec 15, 3:42 PM','Dec 15, 3:45 PM']);
-    await expect(links.locator('tbody tr').nth(1).locator('th,td')).toHaveText(['lee-school','0','1','—','Dec 15, 3:30 PM']);
-    if (viewport.width === 390) expect(await page.locator('.links-scroll').evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+    await expect(links.getByRole('columnheader')).toHaveText(['Link','Person','Real clicks','Scanners','First real click','Last click']);
+    await expect(links.locator('tbody tr').first().locator('th,td')).toHaveText(['smith-dalton','Oumar','2','4','Dec 15, 3:42 PM','Dec 15, 3:45 PM']);
+    await expect(links.locator('tbody tr').nth(1).locator('th,td')).toHaveText(['lee-school','Ajax','0','1','—','Dec 15, 3:30 PM']);
+    const people = page.getByRole('table', {name:'Outreach by person', exact:true});
+    await expect(people.getByRole('columnheader')).toHaveText(['Person','Emails sent','Real clicks','Click rate','Scanner clicks']);
+    await expect(people.locator('tbody tr').nth(0).locator('th,td')).toHaveText(['Oumar','40','6','15%6 of 40','4']);
+    await expect(people.locator('tbody tr').nth(1).locator('th,td')).toHaveText(['Ajax','25','2','8%2 of 25','1']);
+    await expect(people.locator('tbody tr').nth(2).locator('th,td')).toHaveText(['Lee','10','0','0%0 of 10','0']);
+    await expect(people.locator('tbody tr').nth(3).locator('th,td')).toHaveText(['Sam','0','1','—','0']);
+    if (viewport.width === 390) for (const scroll of await page.locator('.links-scroll').all()) expect(await scroll.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
     await expect(page.locator('#source-from li').first()).toHaveText('Newsletter8 starts · 1 finish');
     await expect(page.locator('#source-via li').first()).toHaveText('Our homepage9 starts · 1 finish');
     await expect(page.locator('#source-via')).toContainText('Before tracking');
@@ -209,7 +215,8 @@ test('forgetting during an in-flight request cannot restore the report or token'
 for (const dryRun of [true,false]) test(`email link empty state (dryRun=${dryRun})`, async ({page}) => {
   await page.route('**/api/link-stats', route => route.fulfill({json:{dryRun,links:dryRun?linkSnapshot.links:[]}}));
   await signIn(page);
-  await expect(page.locator('#link-clicks')).toHaveText('No email link clicks yet.');
+  await expect(page.locator('.links-panel')).toBeHidden();
+  await expect(page.locator('#outreach-people')).toHaveText('No outreach links yet.');
 });
 test('email link failure cannot break lesson report and uses the same private request options', async ({page}) => {
   let request;
@@ -230,6 +237,49 @@ test('slow link requests do not delay lessons and cannot restore forgotten data'
   await page.getByRole('button',{name:'Forget token'}).click();release();
   await expect(page.locator('#link-clicks')).toBeEmpty();
   await expect(page.locator('#reports')).toBeHidden();
+});
+
+test('send-count form adds and undoes with private options, dry-run notice and stats refresh', async ({page}) => {
+  const requests = []; let reads = 0;
+  await page.route('**/api/link-stats', route => { reads++; return route.fulfill({json:linkSnapshot}); });
+  await page.route('**/api/outreach-sends', route => { requests.push(route.request()); return route.fulfill({json:{dryRun:true}}); });
+  await signIn(page);
+  await expect(page.locator('#known-people option')).toHaveCount(4);
+  await page.getByLabel('Person', {exact:true}).fill('oumar');
+  await page.getByLabel('Emails sent', {exact:true}).fill('40');
+  await page.getByRole('button', {name:'Add', exact:true}).click();
+  await expect(page.locator('#sends-status')).toHaveText('Preview only: nothing saved');
+  await expect.poll(()=>reads).toBe(2);
+  expect(requests[0].method()).toBe('POST'); expect(requests[0].postDataJSON()).toEqual({person:'oumar',emails:40});
+  await page.getByLabel('Emails sent', {exact:true}).fill('');
+  await page.getByRole('button', {name:'Undo last', exact:true}).click();
+  await expect.poll(()=>reads).toBe(3);
+  expect(requests[1].method()).toBe('DELETE'); expect(requests[1].postDataJSON()).toEqual({person:'oumar'});
+  for(const request of requests) { expect(request.headers().authorization).toBe(`Bearer ${fixtureToken}`); expect(request.headers().referer).toBeUndefined(); expect(request.headers().cookie).toBeUndefined(); expect(new URL(request.url()).search).toBe(''); }
+  await accessibility(page);
+});
+test('send-count error stays inline and recovers without breaking reports', async ({page}) => {
+  let fail = true;
+  await page.route('**/api/outreach-sends', route => route.fulfill(fail ? {status:503,body:'private server detail'} : {json:{dryRun:false}}));
+  await signIn(page);
+  await page.getByLabel('Person', {exact:true}).fill('ajax'); await page.getByLabel('Emails sent', {exact:true}).fill('25');
+  await page.getByRole('button', {name:'Add', exact:true}).click();
+  await expect(page.locator('#sends-status')).toContainText("Couldn't save email counts");
+  await expect(page.locator('#sends-status')).not.toContainText('private'); await expect(metric(page,'Started')).toHaveText('16');
+  fail = false; await page.getByRole('button', {name:'Add', exact:true}).click();
+  await expect(page.locator('#sends-status')).toHaveText('Emails added.'); await accessibility(page);
+});
+test('forgetting in-flight email counts clears the form and prevents late refresh', async ({page}) => {
+  let release;
+  await page.route('**/api/outreach-sends', async route => { await new Promise(resolve=>{release=resolve;}); await route.fulfill({json:{dryRun:true}}); });
+  await signIn(page); await page.getByLabel('Person', {exact:true}).fill('oumar'); await page.getByLabel('Emails sent', {exact:true}).fill('40');
+  await page.getByRole('button', {name:'Add', exact:true}).click(); await expect.poll(()=>!!release).toBe(true);
+  await page.getByRole('button', {name:'Forget token'}).click(); release();
+  await expect(page.locator('#outreach-people')).toBeEmpty(); await expect(page.locator('#sends-status')).toBeEmpty(); await expect(page.locator('#outreach-person')).toHaveValue(''); await expect(page.locator('#reports')).toBeHidden();
+});
+test('optional link panel stays hidden for person-only outreach', async ({page}) => {
+  await page.route('**/api/link-stats', route=>route.fulfill({json:{...linkSnapshot,links:[]}}));
+  await signIn(page); await expect(page.getByRole('table', {name:'Outreach by person',exact:true})).toBeVisible(); await expect(page.locator('.links-panel')).toBeHidden();
 });
 
 test('blocked session storage still allows reports without falling back to local storage', async ({page}) => {
