@@ -1,9 +1,68 @@
 import {test} from 'node:test';
+import {readFile} from 'node:fs/promises';
+import {arrivalCategory,linkTag,patchLessonSources} from '../scripts/lesson-sources.mjs';
 import assert from 'node:assert/strict';
 import {Readable} from 'node:stream';
 import learn from '../api/learn.js';
 import stats from '../api/learn-stats.js';
 import {validate,authorized,aggregate} from '../lib/learn.js';
+
+
+
+test('v3 sources normalize tags but keep cached v2 payloads unchanged',()=>{
+ assert.deepEqual(validate({events:[event]})[0],event);
+ const v3={...event,v:3,from:'newsletter',via:'site-home'};
+ assert.deepEqual(validate({events:[v3]})[0],v3);
+ for(const from of ['not-listed','a@school.example','', 'NEWSLETTER','__proto__'])assert.equal(validate({events:[{...v3,from}]})[0].from,'other');
+ assert.equal(validate({events:[{...v3,from:null}]})[0].from,null);
+ for(const value of [{...v3,via:'https://google.com/'},{...v3,from:123},{...v3,referrer:'secret'},{...v3,v:2}])assert.throws(()=>validate({events:[value]}));
+ for(const key of ['from','via']){const value={...v3};delete value[key];assert.throws(()=>validate({events:[value]}));}
+ for(const type of ['continue','step_enter','step_done','wrong','leave','return','complete','restart']){
+  const value={...v3,type,step:type==='complete'?12:2};
+  assert.throws(()=>validate({events:[value]}));
+  assert.doesNotThrow(()=>validate({events:[{...value,from:null,via:null}]}));
+ }
+ // A saved step-one run is resumed, not another fresh start (v2 semantics unchanged).
+ assert.doesNotThrow(()=>validate({events:[{...v3,type:'continue',from:null,via:null}]}));
+});
+test('source reports count only fresh starts and their own finishes, deduplicated',()=>{
+ const base={...event,received_at:'2026-01-01T00:00:00Z'},rows=[];
+ const add=(attempt,source_from,source_via,finish,type='attempt_start')=>{
+  const first={...base,attempt,source_from,source_via,type,step:type==='continue'?2:1};rows.push(first);
+  if(finish)rows.push({...first,seq:2,type:'complete',step:12,source_from:null,source_via:null});
+ };
+ add('a','newsletter','site-home',true);add('b','newsletter','search',false);add('c',null,'direct',true);add('d',null,null,false);add('e','unlisted','social',false);add('f',null,null,true,'continue');rows.push(rows[0]);
+ const report=aggregate(rows)['how-ai-learns'];
+ assert.deepEqual(report.sources.from,[{key:'newsletter',starts:2,completions:1},{key:'none',starts:2,completions:1},{key:'other',starts:1,completions:0}]);
+ assert.deepEqual(Object.fromEntries(report.sources.via.map(row=>[row.key,[row.starts,row.completions]])),{direct:[1,1],none:[1,0],search:[1,0],'site-home':[1,1],social:[1,0]});
+ assert.equal(report.fresh_starts,5);assert.equal(report.completions,3);
+ assert.deepEqual(aggregate([])['how-ai-learns'].sources,{from:[],via:[]});
+});
+
+
+test('pure arrival categorizer uses domain boundaries and prioritizes school/email',()=>{
+ const origin='https://machineliterate.org';
+ const cases={
+  '': 'direct', '/bad-relative':'other-site', 'not-a-url':'other-site',
+  'https://machineliterate.org/?private=1':'site-home', 'https://machineliterate.org/lessons.html':'site-lessons', 'https://machineliterate.org/team':'site-other',
+  'https://classroom.google.com/a':'school','https://district.k12.ny.us/a':'school','https://mit.edu/a':'school','https://district.instructure.com/a':'school','https://school.schoology.com/a':'school','https://clever.com/a':'school','https://app.seesaw.me/a':'school',
+  'https://mail.google.com/a':'email','https://outlook.office.com/a':'email','https://outlook.live.com/a':'email','https://mail.yahoo.com/a':'email',
+  'https://google.co.uk/a':'search','https://www.google.com.au/a':'search','https://bing.com/a':'search','https://duckduckgo.com/a':'search','https://search.yahoo.com/a':'search','https://ecosia.org/a':'search','https://search.brave.com/a':'search',
+  'https://t.co/a':'social','https://fb.me/a':'social','https://lnkd.in/a':'social','https://www.reddit.com/a':'social','https://threads.net/a':'social','https://pinterest.com/a':'social','https://snapchat.com/a':'social',
+  'https://google.com.evil.test/a':'other-site','https://notfacebook.com/a':'other-site','https://evil.test/google.com':'other-site','https://mail.google.com.evil.test':'other-site','https://school.edu.evil.test':'other-site'
+ };
+ for(const [url,category] of Object.entries(cases))assert.equal(arrivalCategory(url,origin),category,url);
+ for(const value of ['','?from=','?from=a%40b.com','?from='+ 'a'.repeat(33),'?from=%E2%98%83'])assert.equal(linkTag(value),null);
+ assert.equal(linkTag('?from=NEWSLETTER'),'newsletter');assert.equal(linkTag('?from=a-b'),'a-b');assert.equal(linkTag('?from='+ 'a'.repeat(32)),'a'.repeat(32));
+});
+test('checked-in bundle contains the tested source functions and reproducible patch',async()=>{
+ const html=await readFile(new URL('../public/lesson/index.html',import.meta.url),'utf8');
+ const name=html.match(/assets\/(index-[^" ]+\.js)/)[1];
+ const code=await readFile(new URL('../public/lesson/assets/'+name,import.meta.url),'utf8');
+ assert.ok(code.includes(arrivalCategory.toString()));assert.ok(code.includes(linkTag.toString()));
+ assert.throws(()=>patchLessonSources(code));
+ assert.throws(()=>patchLessonSources('unexpected source'));
+});
 
 const event={v:2,lesson:'how-ai-learns',build:'abcdef123456',attempt:'1234567890abcdef',seq:1,step:1,type:'attempt_start',active_ms:0,device:'phone'};
 async function call(handler,payload={events:[event]},headers={},method=handler===stats?'GET':'POST',parsed=false){const req=Readable.from([Buffer.from(typeof payload==='string'?payload:JSON.stringify(payload))]);req.method=method;req.headers={'content-type':'application/json',...headers};if(parsed)req.body=payload;return new Promise(resolve=>{const res={statusCode:200,headers:{},setHeader(key,value){this.headers[key]=value;},end(data){resolve({status:this.statusCode,headers:this.headers,data:data?JSON.parse(data):null});}};handler(req,res);});}

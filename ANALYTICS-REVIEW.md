@@ -92,3 +92,105 @@ The hosting provider briefly processes request logs to run the site. The site do
 - [ ] Optional: legal-aid privacy sanity check.
 
 Do not merge or deploy to production until the two required approvals are complete.
+
+## Email short links (/go/)
+
+Use one link per outreach person, such as `/go/oumar` or `/go/ajax`, for every
+teacher they email. The person segment is our own adult staff/volunteer first name.
+Optional `/go/oumar/smith-dalton` links add adult-recipient detail; never use student
+names or student identifiers. No link registration is required. Both segments are
+lowercased and validated (person up to 24 characters, optional slug up to 48).
+The redirect always goes to `/lesson/?from=email`, without either identifier.
+
+The private dashboard's Log emails sent form adds a count (1–500) for a person.
+`outreach_sends` stores person, sent_on (date), emails, and an internal monotonic
+identity key so Undo last reliably removes the latest entry even on the same day.
+The key identifies only a count entry, not a recipient or browser. These rows use
+the same 12-month retention. POST and DELETE `/api/outreach-sends` require the
+report Bearer token before parsing anything, and are dry runs outside production.
+There is no teacher registry or make-links workflow.
+
+Click rate = real clicks / emails sent, not unique-teacher open rate. Repeat clicks
+and forwarded links count again, so rates can exceed 100%; scanners do not count.
+People without send counts show an unknown rate, and people with no clicks still
+appear. Optional teacher-link details stay hidden when no such clicks exist.
+
+The separate `link_clicks` table stores only `person`, `slug` (empty for person-only
+links), minute-truncated `clicked_at`, and `kind` (`person` or `scanner`). It never stores IP addresses, user-agent strings,
+referrers, email addresses, device details or lesson attempt identifiers. Slugs can
+contain adult names, so these records are not anonymous and are never joined to
+lesson analytics. The link table initializes lazily and independently; its failures
+cannot prevent a redirect or break lesson analytics.
+
+HEAD requests, absent user agents and the exported scanner-pattern list are marked
+as scanners. This heuristic is approximate: scanners can look like browsers and
+real visitors can use automation. Compare times with the sending time; opens within
+a minute or two of sending are usually email security checks, not proof of reading.
+
+Only production with a configured database logs. `?nolog` (any value), GPC and DNT
+suppress link logging. Original query parameters survive the rewrite, but are not
+retained in the table or forwarded to the lesson. Thus `?nolog` on a short link opts
+out of link logging only; use `/lesson/?nolog` to suppress lesson analytics too.
+Rows older than 12 months are pruned on insert and on authenticated report reads.
+The endpoint and report are no-store/noindex; the redirect strips the referrer.
+The report uses the existing Bearer token and remains a dry run outside production.
+No production database connection or env changes were used for review.
+
+## Fresh-start sources (v3)
+
+The v2 nine-field contract is still accepted for cached bundles. V3 requires those
+same fields plus nullable `from` and `via`, non-null only on `attempt_start`.
+A resumed run (including a saved first step) sends neither source. New starts read
+`?from=` and `document.referrer` once; only the normalized tag and coarse category
+enter the event queue. Referrer URLs, hostnames, paths and query strings are never
+sent or retained in lesson records. No source is saved in browser storage.
+
+The client lowercases tags and discards anything outside `/^[a-z0-9-]{1,32}$/`.
+The server maps all unlisted strings to `other`, and absent tags to null. The fixed
+editable allowlist in `lib/learn.js` is: newsletter, instagram, linkedin, x, tiktok,
+youtube, facebook, email, flyer, school, teacher, volunteer, partner. Use broad
+campaign tags, never individual, classroom or school identifiers. Internal site
+lesson links remain untagged.
+
+Arrival values: `site-home`, `site-lessons`, `site-other`, `search`, `social`,
+`school`, `email`, `other-site`, `direct`. Specific school and webmail hosts take
+precedence over search providers; domain boundaries avoid substring matching.
+Direct includes missing/stripped referrers from apps and texts. Categories are
+approximate (for example, school Google Sites can look like other websites).
+
+### Additive storage migration
+
+```sql
+ALTER TABLE lesson_events_v2 ADD COLUMN IF NOT EXISTS source_from text, ADD COLUMN IF NOT EXISTS source_via text
+```
+
+Nullable columns preserve existing rows and old code's explicit INSERT/SELECT
+lists, avoid a second table and keep attribution within the same 12-month retention
+boundary. The migration runs idempotently after table creation, before new queries.
+No production database connection or manual migration is needed for review.
+`received_at` remains truncated to the hour; pruning is unchanged. Deploy new API
+and bundle together after approval. During rollout, an old API rejects v3 rather
+than storing unknown values; cached v2 clients remain accepted by the new API.
+
+Source reports count fresh starts and completions belonging to those same attempts
+only, not completions from resumed runs. Missing tags use `none` (No tag, including
+old data); missing arrival values use `none` (Before tracking, including cached
+old bundles). Legacy report responses with no sources show Before tracking and
+unknown source finishes rather than attributing resumed finishes. Existing totals,
+rates, funnel and time semantics remain unchanged. Top-arrival insight requires
+at least five starts and a strict majority of starts with an arrival category.
+
+### Privacy sentence added
+
+> It also records which of our share-links was used (from a fixed list) and a general category of how the visitor arrived, such as from a search engine or from our homepage, never the website address itself.
+
+`?nolog`, GPC and DNT still suppress all lesson events before source collection.
+The prebuilt bundle is patched by `scripts/lesson-sources.mjs` (fail-closed shape
+checks), renamed with a content hash, and recorded as v3 in build-info.json without
+misrepresenting the upstream source commit. `build:lesson` applies the same patch.
+Review screenshots use synthetic source counts, not actual learner attribution.
+
+Design reference: Vercel Analytics referral lists from Mobbin
+(https://mobbin.com/screens/f58e584d-9481-4125-961f-b08bde53529b): paired compact
+breakdowns, aligned totals and proportional bars, adapted to the existing green
+admin style with native lists, visible counts and one-column mobile layout.
