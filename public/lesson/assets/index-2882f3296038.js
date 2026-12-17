@@ -683,11 +683,16 @@ function render(root2, s, selected, reduced, busy, dropFeedback = "") {
   if (s.step === 2 && solved) copy.text = keeperResults.taught;
   if (s.step === 11 && solved) copy.text = "Better examples can help. Keep testing.";
   const app2 = s.step === 10 && !!s.appOpen, message = app2 ? "" : dropFeedback || feedback(s), bonus = s.step === 12 && s.bonusOpen;
-  root2.innerHTML = `<header class="topbar"><button class="back" data-action="${app2 ? "app-close" : bonus ? "bonus-close" : "back"}" ${s.step === 1 ? "disabled" : ""}>${icon("back")} Back</button><div class="progress" role="progressbar" aria-label="Lesson progress" aria-valuemin="0" aria-valuemax="12" aria-valuenow="${s.step}" aria-valuetext="Step ${s.step} of 12"><span class="progress-fill progress-${s.step}"></span></div>${options(reduced)}</header><main id="lesson" class="lesson-panel ${app2 ? "app-page" : bonus ? "bonus-page" : ""}" tabindex="-1" data-step="${s.step}"><h1 ${bonus || app2 ? "hidden" : ""} class="${s.step === 10 ? "real-title" : "sr-only"}" tabindex="-1">${copy.title}</h1>${bonus || app2 || s.step === 9 && !s.grandmaSeen ? "" : s.step === 1 && !s.storySeen ? storyCard(s) : keeperBubble(copy.text)}<div class="stage-slot interaction" ${[1, 2, 3, 4, 6, 7, 8].includes(s.step) && (s.step !== 1 || s.storySeen) ? "" : "hidden"}></div><div class="activities">${content(s, selected)}</div>${message ? `<div class="feedback ${message.startsWith("×") ? "retry" : ""}" role="status">${/^[✓×]/.test(message) ? icon(message.startsWith("✓") ? "check" : "close") : ""}<span>${message.replace(/^[✓×]\s*/, "")}</span></div>` : ""}<div class="panel-bottom">${app2 ? '<button class="primary" data-action="app-close">Back to real apps</button>' : bonus || s.step === 1 && !s.storySeen ? "" : action(s, busy)}</div></main><dialog class="exit-dialog"><h2>Lesson paused</h2><p>Your progress is saved on this device. You can close this tab and come back later.</p><button data-action="resume" class="primary">Keep learning ${icon("arrow")}</button></dialog>`;
+  root2.innerHTML = `<header class="topbar"><button class="back" data-action="${app2 ? "app-close" : bonus ? "bonus-close" : "back"}" ${s.step === 1 ? "disabled" : ""}>${icon("back")} Back</button><div class="progress" role="progressbar" aria-label="Lesson progress" aria-valuemin="0" aria-valuemax="12" aria-valuenow="${s.step}" aria-valuetext="Step ${s.step} of 12"><span class="progress-fill progress-${s.step}"></span></div>${options(reduced)}</header><main id="lesson" class="lesson-panel ${app2 ? "app-page" : bonus ? "bonus-page" : ""}" tabindex="-1" data-step="${s.step}"><div class="lesson-content"><h1 ${bonus || app2 ? "hidden" : ""} class="${s.step === 10 ? "real-title" : "sr-only"}" tabindex="-1">${copy.title}</h1>${bonus || app2 || s.step === 9 && !s.grandmaSeen ? "" : s.step === 1 && !s.storySeen ? storyCard(s) : keeperBubble(copy.text)}<div class="stage-slot interaction" ${[1, 2, 3, 4, 6, 7, 8].includes(s.step) && (s.step !== 1 || s.storySeen) ? "" : "hidden"}></div><div class="activities">${content(s, selected)}</div></div><div class="lesson-dock">${message ? `<div class="feedback ${message.startsWith("×") ? "retry" : ""}" role="status">${/^[✓×]/.test(message) ? icon(message.startsWith("✓") ? "check" : "close") : ""}<span>${message.replace(/^[✓×]\s*/, "")}</span></div>` : ""}<div class="panel-bottom">${app2 ? '<button class="primary" data-action="app-close">Back to real apps</button>' : bonus || s.step === 1 && !s.storySeen ? "" : action(s, busy)}</div></div></main><dialog class="exit-dialog"><h2>Lesson paused</h2><p>Your progress is saved on this device. You can close this tab and come back later.</p><button data-action="resume" class="primary">Keep learning ${icon("arrow")}</button></dialog>`;
   if ([2, 6].includes(s.step)) root2.querySelector(".stage-slot").before(root2.querySelector(".activities"));
   if (stage) root2.querySelector(".stage-slot").append(stage);
-  if (s.step === 10 && message) root2.querySelector(".app-question").append(root2.querySelector(".feedback"));
-  if (s.step === 9 && s.mailPick && !s.mailFixed) root2.querySelector(`[data-value="${s.mailPick}"]`)?.after(root2.querySelector(".feedback") || document.createTextNode(""));
+  if (bonus) {
+    const dock = root2.querySelector(".lesson-dock");
+    const response = root2.querySelector(".bonus-response");
+    if (response) dock.prepend(response);
+    const primary = root2.querySelector(".bonus-screen>.primary");
+    if (primary) dock.querySelector(".panel-bottom").append(primary);
+  }
 }
 const TELEMETRY_KEY = "ml-l1-telemetry-v1";
 const SESSION_CAP = 200;
@@ -1159,6 +1164,23 @@ function learn(getState, resumed, config) {
     return void 0;
   }
 }
+const answerSelector = '[data-creature], [data-home], [data-predict], [data-clue], [data-pick="mail"], [data-app-answer], [data-real], [data-bonus-predict]';
+function revealChoices(root2) {
+  const content2 = root2.querySelector(".lesson-content");
+  if (!content2) return;
+  const choices = [...content2.querySelectorAll(answerSelector)].filter((el) => el.getClientRects().length);
+  if (!choices.length) return;
+  const area = content2.getBoundingClientRect(), boxes = choices.map((el) => el.getBoundingClientRect());
+  const top = Math.min(...boxes.map((b) => b.top)), bottom = Math.max(...boxes.map((b) => b.bottom));
+  let start = top;
+  const heading = content2.querySelector("#music-question,#photo-question,.prediction p");
+  if (heading) {
+    const h = heading.getBoundingClientRect();
+    if (bottom - h.top <= area.height - 16) start = Math.min(start, h.top);
+  }
+  if (bottom > area.bottom - 8) content2.scrollTop += bottom - area.bottom + 8;
+  else if (start < area.top + 8) content2.scrollTop += start - area.top - 8;
+}
 function teachingDrag(root2, place, reduced, onPick) {
   let cancelGesture, suppressClick = false;
   const effects = /* @__PURE__ */ new Set();
@@ -1298,7 +1320,7 @@ function startLesson() {
   let cleanupCelebration = () => {
   }, celebratedStep = 0;
   const tracking = track(() => state);
-  const analytics = learn(() => state, history.length > 0, { lessonId: "how-ai-learns", stepCount: 12, build: "c8ed0e7dc18d" });
+  const analytics = learn(() => state, history.length > 0, { lessonId: "how-ai-learns", stepCount: 12, build: "a942a48752e4" });
   bindOptions(overlay);
   let reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   try {
@@ -1345,22 +1367,7 @@ function startLesson() {
     if (reduced) cleanupCelebration();
     restoreFocus(overlay, focus ? void 0 : prior, focus);
     if (focus) window.scrollTo({ top: 0, behavior: "instant" });
-    const revealFeedback = () => {
-      const footer = overlay.querySelector(".lesson-panel>.panel-bottom"), feedback2 = overlay.querySelector(".feedback");
-      const dock = footer?.getBoundingClientRect().height || 0;
-      document.documentElement.style.setProperty("--dock-height", `${dock}px`);
-      if (feedback2) {
-        const bubble = overlay.querySelector(".keeper-bubble"), tail = state.step === 9 ? overlay.querySelector(".email-choices") : feedback2, edge = Math.min(innerHeight, footer && getComputedStyle(footer).position === "fixed" ? footer.getBoundingClientRect().top : innerHeight), top = overlay.querySelector(".topbar").getBoundingClientRect().bottom + 12;
-        const box = feedback2.getBoundingClientRect(), end = Math.max(box.bottom, tail?.getBoundingClientRect().bottom || 0), start = bubble?.getBoundingClientRect().top ?? box.top;
-        let shift = end > edge - 12 ? end - edge + 12 : box.top < top ? box.top - top : 0;
-        if (end - start <= edge - top - 12) shift = Math.max(0, Math.min(shift, start - top));
-        if (shift) window.scrollBy({ top: shift, behavior: "instant" });
-        const b = bubble?.getBoundingClientRect();
-        if (b && b.top < top && b.bottom > top) window.scrollBy({ top: b.bottom - top + 12, behavior: "instant" });
-      }
-    };
-    revealFeedback();
-    requestAnimationFrame(revealFeedback);
+    requestAnimationFrame(() => revealChoices(overlay));
   }
   function act(action2) {
     if (busy) return;
