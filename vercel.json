@@ -55,6 +55,14 @@
   ],
   "rewrites": [
     {
+      "source": "/go/:person/:slug",
+      "destination": "/api/go?person=:person&slug=:slug"
+    },
+    {
+      "source": "/go/:person",
+      "destination": "/api/go?person=:person"
+    },
+    {
       "source": "/lesson",
       "destination": "/lesson/index.html"
     }

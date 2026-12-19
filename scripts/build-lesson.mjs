@@ -1,5 +1,7 @@
+import {createHash} from 'node:crypto';
+import {patchLessonSources} from './lesson-sources.mjs';
 import { execFileSync } from 'node:child_process';
-import { cp, mkdir, readFile, writeFile, readdir, access } from 'node:fs/promises';
+import { cp, mkdir, readFile, writeFile, readdir, access, rename } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -24,12 +26,18 @@ for(const name of await readdir(join(out,'assets'))) if(name.endsWith('.js')) {
  const path=join(out,'assets',name);let code=await readFile(path,'utf8');
  const pattern=/const noLog = new URLSearchParams\(location.search\).has\(["']nolog["']\);/g;
  code=code.replace(pattern,()=>{disabled++;return 'const noLog = true; // Public build: facilitator telemetry disabled.';});
- await writeFile(path,code);
+ if(code.includes('class LessonAnalytics {')) {
+  code=patchLessonSources(code);
+  const next=`index-${createHash('sha256').update(code).digest('hex').slice(0,12)}.js`;
+  const html=join(out,'index.html');
+  await writeFile(html,(await readFile(html,'utf8')).replaceAll(name,next));
+  await writeFile(path,code);await rename(path,join(out,'assets',next));
+ } else await writeFile(path,code);
 }
 if(disabled!==1) throw new Error(`Expected one telemetry gate; found ${disabled}. Do not serve this build.`);
 for(const dir of dirs) await cp(join(out,dir),join(root,'public',dir),{recursive:true,force:true});
 await mkdir(join(root,'public/assets/fonts'),{recursive:true});
 for(const name of ['nunito-latin-variable.woff2','OFL.txt']) await cp(join(out,'fonts',name),join(root,'public/assets/fonts',name));
-await writeFile(join(out,'build-info.json'),JSON.stringify({sourceCommit:sha,base:'/lesson/',localTelemetry:false,rootAssetCopies:dirs},null,2)+'\n');
+await writeFile(join(out,'build-info.json'),JSON.stringify({sourceCommit:sha,base:'/lesson/',localTelemetry:false,anonymousAnalyticsVersion:3,sourcePatch:'scripts/lesson-sources.mjs',rootAssetCopies:dirs},null,2)+'\n');
 if(git('status','--porcelain','--untracked-files=no')) throw new Error('Source changed during build');
 console.log(`Lesson built from ${sha}; local telemetry disabled; source untouched.`);

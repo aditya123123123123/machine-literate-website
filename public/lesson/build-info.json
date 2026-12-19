@@ -2,6 +2,8 @@
   "sourceCommit": "c8ed0e7dc18dbbb2865736834240f77ea09e5da0",
   "base": "/lesson/",
   "localTelemetry": false,
+  "anonymousAnalyticsVersion": 3,
+  "sourcePatch": "scripts/lesson-sources.mjs",
   "rootAssetCopies": [
     "art",
     "creatures",
